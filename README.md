@@ -56,8 +56,8 @@ Ramona walks over to an interest point and plays the head-down eating clip as a 
 
 ## Publish on GitHub Pages
 
-1. Put this folder’s contents at the root of a GitHub repository named `j-and-r-adventure`. Commit both original GLBs with the files, including the lockfile and `.github/workflows/pages.yml`.
+1. Put this folder’s contents at the root of the GitHub repository. Commit both original GLBs with the files, including the lockfile and `.github/workflows/pages.yml`.
 2. In the repository, open **Settings → Pages** and select **GitHub Actions** as the publishing source.
 3. In **Actions → Publish game to Pages**, choose **Run workflow** on the default branch. GitHub reports the deployment URL after the job succeeds.
 
-The workflow is manual. It builds and uploads `dist/`, and the Vite base is `/j-and-r-adventure/`. [GitHub Pages publishing instructions](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+The manual workflow uses the GitHub repository name, including its capitalization, as the Vite base for `dist/`. For example, `J-and-R-Adventure` is published under `/J-and-R-Adventure/`. Local development and preview use `/j-and-r-adventure/`. [GitHub Pages publishing instructions](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).

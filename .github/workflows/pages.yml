@@ -20,7 +20,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - name: Build for the GitHub Pages project path
+        run: npm run build -- --base="/${GITHUB_REPOSITORY#*/}/"
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
