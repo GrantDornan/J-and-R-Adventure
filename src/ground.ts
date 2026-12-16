@@ -2,7 +2,7 @@ export interface Point { x: number; z: number }
 export interface Ground {
   safeSurface?(x: number, z: number): boolean;
   surface(x: number, z: number): number;
-  blocked(x: number, z: number, feet: number, radius: number, step: number): boolean;
+  blocked(x: number, z: number, feet: number, radius: number, step: number, from?: Point): boolean;
 }
 
 export const studioGround: Ground = {

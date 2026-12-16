@@ -16,6 +16,8 @@ const ui = new Interface(document.querySelector('#interface')!, audio, command);
 let screen: Screen = 'loading';
 let guideFrom: 'title' | 'paused' = 'title';
 let transition: { time: number; changed: boolean } | undefined;
+let frameFailed = false;
+let audioFailed = false;
 const noActions: Controls['actions'] = new Set();
 
 const input = new Input(canvas, ui.stick, ui.knob, ui.jump, ui.trick, () => screen === 'playing' && !transition);
@@ -36,15 +38,17 @@ try { visited = localStorage.getItem('jra-intro-seen') === 'yes'; } catch { /* S
 function command(action: Command) {
   if (transition) return;
   if (action === 'play' && screen === 'title') {
-    try { audio.unlock(); } catch { /* The game can play silently. */ }
+    withAudio(() => audio.unlock());
     startIntro();
   } else if (action === 'replay' && screen === 'paused') startIntro();
   else if ((action === 'explore' && screen === 'intro' && introStage === 'ready') || (action === 'skip' && screen === 'intro' && visited)) {
     visited = true;
     try { localStorage.setItem('jra-intro-seen', 'yes'); } catch { /* Storage is optional. */ }
     walkOutside();
-  } else if (action === 'return' && screen === 'paused') walkOutside();
-  else if (action === 'pause' && screen === 'playing') show('paused');
+  } else if (action === 'return' && screen === 'paused') {
+    if (frameFailed) arrive();
+    else walkOutside();
+  } else if (action === 'pause' && screen === 'playing') show('paused');
   else if (action === 'resume' && screen === 'paused') show('playing');
   else if (action === 'guide' && (screen === 'title' || screen === 'paused')) {
     guideFrom = screen;
@@ -57,9 +61,20 @@ function command(action: Command) {
 
 function show(next: Screen) {
   screen = next;
+  if (next === 'playing' || next === 'intro' || next === 'title') frameFailed = false;
   input.clear();
-  audio.setActive(next === 'playing');
   ui.show(next);
+  withAudio(() => audio.setActive(next === 'playing'));
+}
+
+function withAudio(update: () => void) {
+  if (audioFailed) return;
+  try {
+    update();
+  } catch (error) {
+    audioFailed = true;
+    console.warn('Game audio stopped.', error);
+  }
 }
 
 function attachCharacters(scene: T.Scene) {
@@ -214,7 +229,7 @@ async function start() {
   }
   let previous = performance.now();
   let time = 0;
-  renderer.setAnimationLoop((now) => {
+  function updateFrame(now: number) {
     const dt = T.MathUtils.clamp((now - previous) / 1000, 0.001, 0.10);
     previous = now;
     time += dt;
@@ -236,6 +251,7 @@ async function start() {
       } else if (screen !== 'playing') ui.menuInput(frame);
     }
 
+    if (frameFailed) return;
     if (screen === 'title' || (screen === 'guide' && guideFrom === 'title')) {
       updateTitle(time, dt);
     } else if (screen === 'intro') {
@@ -259,10 +275,23 @@ async function start() {
       orbit.update(position, dt, world.ground, player.doingTrick);
       ui.updateHints(frame.device);
       ui.place(placeName(position.x, position.z));
-      audio.update(position.x, position.z, player.speed, footstep, trailDistance(position.x, position.z) < 1.8, dt);
+      withAudio(() => audio.update(position.x, position.z, player.speed, footstep, trailDistance(position.x, position.z) < 1.8, dt));
     }
     world.update(time, player.character.root.position, camera);
     renderer.render(world.scene, camera);
+  }
+  renderer.setAnimationLoop((now) => {
+    try {
+      updateFrame(now);
+    } catch (error) {
+      // Three.js schedules the next frame only when this callback returns.
+      if (frameFailed) return;
+      console.error('The game paused after a frame failed.', error);
+      frameFailed = true;
+      transition = undefined;
+      ui.fade(false);
+      show('paused');
+    }
   });
 }
 void start();

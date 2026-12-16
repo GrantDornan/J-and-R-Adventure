@@ -23,6 +23,7 @@ export class Player {
   footstep = false;
   private stride = 0;
   private safe = new T.Vector3();
+  private wedgedFor = 0;
 
   constructor(readonly character: Character) {}
 
@@ -31,7 +32,7 @@ export class Player {
     this.character.root.rotation.y = heading;
     this.safe.copy(this.character.root.position);
     this.velocity.set(0, 0);
-    this.vertical = this.buffer = this.grace = this.speed = this.stride = 0;
+    this.vertical = this.buffer = this.grace = this.speed = this.stride = this.wedgedFor = 0;
     this.grounded = true;
     this.doingTrick = false;
     this.trickStarted = this.footstep = false;
@@ -85,7 +86,7 @@ export class Player {
     const originX = root.position.x, originZ = root.position.z;
     const step = this.grounded ? PLAYER.step : 0;
     function clear(x: number, z: number) {
-      return !ground.blocked(x, z, root.position.y, PLAYER.radius, step);
+      return !ground.blocked(x, z, root.position.y, PLAYER.radius, step, root.position);
     }
     const x = originX + this.velocity.x * dt;
     const z = originZ + this.velocity.y * dt;
@@ -110,13 +111,16 @@ export class Player {
         this.grounded = true;
       }
     }
-    if (this.grounded && ground.safeSurface && !ground.safeSurface(root.position.x, root.position.z)) {
-      root.position.copy(this.safe);
-      this.velocity.set(0, 0);
-      this.speed = 0;
-    } else if (this.grounded && !ground.blocked(root.position.x, root.position.z, root.position.y, PLAYER.radius, 0)) {
-      this.safe.copy(root.position);
-    }
+    if (this.grounded) {
+      const { x, y, z } = root.position;
+      const blocked = ground.blocked(x, z, y, PLAYER.radius, 0);
+      this.wedgedFor = blocked && magnitude > 0.06 && this.speed < 0.05 ? this.wedgedFor + dt : 0;
+      if (ground.safeSurface?.(x, z) === false || this.wedgedFor >= 0.25) {
+        root.position.copy(this.safe);
+        this.velocity.set(0, 0);
+        this.buffer = this.grace = this.speed = this.wedgedFor = 0;
+      } else if (!blocked) this.safe.copy(root.position);
+    } else this.wedgedFor = 0;
     this.footstep = this.grounded && !wasGrounded;
     if (this.grounded && this.speed > 0.2) {
       this.stride += this.speed * dt;

@@ -15,6 +15,7 @@ const rawNintendoActions: Record<number, Action> = { 1: 'jump', 3: 'trick', 9: '
 const nintendoId = /nintendo|switch pro|057e.*2009/i;
 
 function stick(x: number, y: number, deadZone: number) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return new T.Vector2();
   const raw = Math.hypot(x, y);
   const strength = T.MathUtils.clamp((raw - deadZone) / (1 - deadZone), 0, 1);
   return new T.Vector2(raw ? x * strength / raw : 0, raw ? y * strength / raw : 0);
@@ -22,7 +23,6 @@ function stick(x: number, y: number, deadZone: number) {
 
 export class Input {
   private keys = new Set<string>();
-  private blockedKeys = new Set<string>();
   private actions = new Set<Action>();
   private touch = new T.Vector2();
   private drag = new T.Vector2();
@@ -31,24 +31,28 @@ export class Input {
   private heldButtons: boolean[] = [];
   private gamepadId = -1;
   private menuStick = 0;
-  private suppressGamepad = false;
+  private syncGamepadButtons = false;
   device: Device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard';
 
   constructor(scene: HTMLElement, joystick: HTMLElement, knob: HTMLElement, jump: HTMLElement, trick: HTMLElement, private playing: () => boolean) {
     window.addEventListener('keydown', (event) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       if (motionKeys.has(event.code) || gameKeys[event.code] || event.code === 'Enter' || event.code === 'Tab') this.device = 'keyboard';
-      if (event.code === 'Escape' || (this.playing() && (motionKeys.has(event.code) || gameKeys[event.code]))) event.preventDefault();
-      if (this.blockedKeys.has(event.code)) return;
-      this.keys.add(event.code);
-      if (!event.repeat && gameKeys[event.code]) this.actions.add(gameKeys[event.code]);
+      const playing = this.playing();
+      const movement = motionKeys.has(event.code);
+      const action = gameKeys[event.code];
+      if (action === 'pause' || (playing && (movement || action))) event.preventDefault();
+      if (event.repeat) return;
+      if (playing && movement) this.keys.add(event.code);
+      if (action && (playing || action === 'pause')) this.actions.add(action);
     });
-    window.addEventListener('keyup', (event) => {
-      this.keys.delete(event.code);
-      this.blockedKeys.delete(event.code);
-    });
-    window.addEventListener('blur', () => this.clear(false));
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.clear(false); });
+    window.addEventListener('keyup', (event) => this.keys.delete(event.code));
+    const loseFocus = () => {
+      this.clear();
+      this.syncGamepadButtons = true;
+    };
+    window.addEventListener('blur', loseFocus);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) loseFocus(); });
     const nudge = (event: PointerEvent) => {
       const box = joystick.getBoundingClientRect();
       this.touch.copy(stick((event.clientX - box.left - box.width / 2) / (box.width * 0.35),
@@ -56,7 +60,7 @@ export class Input {
       knob.style.transform = `translate(${this.touch.x * box.width * 0.32}px, ${this.touch.y * box.height * 0.32}px)`;
     };
     joystick.addEventListener('pointerdown', (event) => {
-      if (this.touching !== undefined) return;
+      if (!this.playing() || this.touching !== undefined) return;
       event.preventDefault();
       this.device = 'touch';
       this.touching = event.pointerId;
@@ -96,28 +100,44 @@ export class Input {
         scene.classList.remove('dragging');
       });
     }
-    this.resetPointers = () => { knob.style.transform = ''; scene.classList.remove('dragging'); };
+    this.resetPointers = () => {
+      if (this.touching !== undefined && joystick.hasPointerCapture(this.touching)) joystick.releasePointerCapture(this.touching);
+      if (this.orbiting !== undefined && scene.hasPointerCapture(this.orbiting)) scene.releasePointerCapture(this.orbiting);
+      knob.style.transform = '';
+      scene.classList.remove('dragging');
+    };
     for (const [button, action] of [[jump, 'jump'], [trick, 'trick']] as const) {
       button.addEventListener('pointerdown', (event) => {
+        if (!this.playing()) return;
         event.preventDefault();
         this.device = 'touch';
         this.actions.add(action);
       });
-      button.addEventListener('click', (event) => { if (event.detail === 0) this.actions.add(action); });
+      button.addEventListener('click', (event) => { if (this.playing() && event.detail === 0) this.actions.add(action); });
     }
   }
 
   private resetPointers: () => void;
 
-  clear(waitForKeyup = true) {
-    this.blockedKeys = waitForKeyup ? new Set([...this.blockedKeys, ...this.keys]) : new Set();
+  clear() {
     this.keys.clear();
     this.actions.clear();
     this.touch.set(0, 0);
     this.drag.set(0, 0);
-    this.touching = this.orbiting = undefined;
     this.resetPointers();
-    this.suppressGamepad = true;
+    this.touching = this.orbiting = undefined;
+  }
+
+  private gamepad() {
+    try {
+      const pads = navigator.getGamepads?.() ?? [];
+      const current = pads[this.gamepadId];
+      return current?.connected ? current : Array.from(pads).find((pad) => pad?.connected);
+    } catch {
+      // Some browsers block gamepad access. Keyboard and touch still work.
+      this.syncGamepadButtons = true;
+      return undefined;
+    }
   }
 
   read(): Controls {
@@ -128,31 +148,39 @@ export class Input {
     let run = x || z ? keys.has('ShiftLeft') || keys.has('ShiftRight') : move.length() > 0.84;
     let orbitX = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'));
     let orbitY = Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'));
-    const pads = navigator.getGamepads?.() ?? [];
-    const pad = pads[this.gamepadId] ?? Array.from(pads).find((item) => item?.connected);
+    const pad = this.gamepad();
     if (pad) {
-      if (this.gamepadId !== pad.index) { this.gamepadId = pad.index; this.heldButtons = []; }
+      if (this.gamepadId !== pad.index) {
+        this.gamepadId = pad.index;
+        this.heldButtons = [];
+        this.menuStick = 0;
+      }
       const left = stick(pad.axes[0] ?? 0, pad.axes[1] ?? 0, 0.17);
       const right = stick(pad.axes[2] ?? 0, pad.axes[3] ?? 0, 0.16);
       const buttons = pad.buttons.map((button) => button.pressed);
-      const neutral = !buttons.some(Boolean) && left.length() < 0.08 && right.length() < 0.08;
-      if (!document.hasFocus()) this.suppressGamepad = true;
-      else if (this.suppressGamepad && neutral) this.suppressGamepad = false;
-      if (!this.suppressGamepad) {
-        if (!neutral) this.device = 'controller';
-        if (left.lengthSq()) { move = left; run = left.length() > 0.84; }
-        orbitX += right.x * Math.abs(right.x);
-        orbitY += right.y * Math.abs(right.y);
+      const focused = document.hasFocus();
+      const menu = left.y > 0.62 ? 1 : left.y < -0.62 ? -1 : 0;
+      if (focused) {
+        const movingLocally = move.lengthSq() > 0;
+        const lookingLocally = orbitX || orbitY || this.drag.lengthSq();
+        if (!movingLocally && !lookingLocally && (left.lengthSq() || right.lengthSq() || buttons.some(Boolean))) this.device = 'controller';
+        if (!movingLocally && left.lengthSq()) { move = left; run = left.length() > 0.84; }
+        if (!lookingLocally) {
+          orbitX = right.x * Math.abs(right.x);
+          orbitY = right.y * Math.abs(right.y);
+        }
+      }
+      if (focused && !this.syncGamepadButtons) {
         const mapping = pad.mapping !== 'standard' && nintendoId.test(pad.id) ? rawNintendoActions : gamepadActions;
         for (const [index, action] of Object.entries(mapping)) {
           const button = Number(index);
           if (buttons[button] && !this.heldButtons[button]) this.actions.add(action === 'jump' && !this.playing() ? 'confirm' : action);
         }
-        const menu = left.y > 0.62 ? 1 : left.y < -0.62 ? -1 : 0;
         if (menu && menu !== this.menuStick) this.actions.add(menu === 1 ? 'next' : 'previous');
-        this.menuStick = menu;
       }
+      this.menuStick = menu;
       this.heldButtons = buttons;
+      this.syncGamepadButtons = !focused;
     } else if (this.gamepadId !== -1) {
       this.gamepadId = -1;
       this.heldButtons = [];

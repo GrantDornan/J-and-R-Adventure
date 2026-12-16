@@ -136,13 +136,13 @@ export const stones = Array.from({ length: 8 }, (_, i) => {
   return { x, z: riverZ(x) - 5.6 + i * 1.58, radius: i % 3 === 1 ? 0.83 : 0.73, top: i === 0 || i === 7 ? 0.66 : 0.51 + (i % 3) * 0.09 };
 });
 
-function covers(obstacle: Obstacle, x: number, z: number, margin = 0) {
+function overlap(obstacle: Obstacle, x: number, z: number, margin = 0) {
   const dx = x - obstacle.x, dz = z - obstacle.z;
-  if ('radius' in obstacle) return dx * dx + dz * dz < (obstacle.radius + margin) ** 2;
+  if ('radius' in obstacle) return (obstacle.radius + margin) ** 2 - (dx * dx + dz * dz);
   const angle = obstacle.rotation ?? 0;
   const alpha = Math.cos(angle), beta = Math.sin(angle);
-  return Math.abs(dx * alpha - dz * beta) < obstacle.halfX + margin
-    && Math.abs(dx * beta + dz * alpha) < obstacle.halfZ + margin;
+  return Math.min(obstacle.halfX + margin - Math.abs(dx * alpha - dz * beta),
+    obstacle.halfZ + margin - Math.abs(dx * beta + dz * alpha));
 }
 
 export function createGround(): OutdoorGround {
@@ -167,20 +167,25 @@ export function createGround(): OutdoorGround {
   }
   function surface(x: number, z: number) {
     let height = base(x, z);
-    for (const obstacle of obstacles) if (covers(obstacle, x, z)) height = Math.max(height, obstacle.top);
+    for (const obstacle of obstacles) if (overlap(obstacle, x, z) > 0) height = Math.max(height, obstacle.top);
     return height;
   }
   function safeSurface(x: number, z: number) {
-    return base(x, z) > WATER + 0.14 || covers(dock, x, z) || stones.some((stone) => covers(stone, x, z));
+    return base(x, z) > WATER + 0.14 || overlap(dock, x, z) > 0 || stones.some((stone) => overlap(stone, x, z) > 0);
   }
   return {
     obstacles, interests, surface, safeSurface,
-    blocked(x, z, feet, radius, step) {
+    blocked(x, z, feet, radius, step, from) {
       if (x < LIMITS.west + radius || x > LIMITS.east - radius || z < LIMITS.north + radius || z > LIMITS.south - radius) return true;
       const height = base(x, z);
       if (height > feet + step + 0.036) return true;
       for (const obstacle of obstacles) {
-        if (obstacle.top > feet + step + 0.014 && covers(obstacle, x, z, radius)) return true;
+        if (obstacle.top <= feet + step + 0.014) continue;
+        const depth = overlap(obstacle, x, z, radius);
+        if (depth <= 0) continue;
+        // A character stepping off the top may still overlap the side. Let them move out.
+        if (from && depth < overlap(obstacle, from.x, from.z, radius)) continue;
+        return true;
       }
       // Ground-level movement stops at the shallows. A leap can reach the nearby stones.
       return feet < WATER + 0.34 && !safeSurface(x, z);
