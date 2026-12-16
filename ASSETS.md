@@ -36,7 +36,7 @@ Both models face local +Z. The game aligns the lowest point of each idle pose cl
 
 `public/assets/characters/ramona/animated-ramona.glb` contains 17,825,616 bytes and one skinned mesh.
 
-The scene contains an unnamed skinned mesh and `purebind_armature` as siblings. The armature leads into `spine_01` and the 40-joint spine, legs, head, and tail hierarchy. The material embeds base color, normal, and metallic-roughness PNGs. Exported mesh height is 0.75 units and the game scales it to approximately 0.69 m.
+The scene contains an unnamed skinned mesh and `purebind_armature` as siblings. The armature leads into `spine_01` and the 40-joint spine, legs, head, and tail hierarchy. The material embeds base color, normal, and metallic-roughness PNGs. Exported mesh height is 0.75 units and the game scales it to approximately 1.04 m.
 
 Both models face local +Z. The game aligns the lowest point of each idle pose close to the ground before applying contact shadows.
 

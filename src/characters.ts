@@ -76,7 +76,7 @@ export class Character {
     // Use the animated idle rather than the exported bind pose to align the soles.
     model.position.y = -animated.min.y + 0.006 + (isDog ? 0 : -0.012);
     this.shadow = new T.Mesh(
-      new T.PlaneGeometry(isDog ? 0.99 : 1.04, isDog ? 1.44 : 1.03),
+      new T.PlaneGeometry(isDog ? DOG.shadowWidth : 1.04, isDog ? DOG.shadowLength : 1.03),
       new T.MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
     );
     this.shadow.rotation.x = -Math.PI / 2;

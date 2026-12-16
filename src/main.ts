@@ -115,7 +115,7 @@ function updateIntro(dt: number) {
   const widen = T.MathUtils.smoothstep(introTime, 1.6, 4.8);
   camera.position.set(0.10 + widen * 0.09, 1.41 + widen * 0.07, (portrait ? 4.52 : 3.74) + widen * 0.57);
   camera.lookAt(-0.44 + widen * 0.62, 0.75, 0.05);
-  changeFov(portrait ? 40 : 35.5);
+  changeFov(portrait ? T.MathUtils.lerp(40, portraitFov(40, 30), widen) : 35.5);
 }
 
 function walkOutside() {
@@ -140,6 +140,12 @@ function changeFov(fov: number) {
   if (camera.fov === fov) return;
   camera.fov = fov;
   camera.updateProjectionMatrix();
+}
+
+function portraitFov(vertical: number, minHorizontal: number) {
+  const halfHorizontal = T.MathUtils.degToRad(minHorizontal / 2);
+  const minVertical = 2 * T.MathUtils.radToDeg(Math.atan(Math.tan(halfHorizontal) / camera.aspect));
+  return Math.max(vertical, minVertical);
 }
 
 function setTitlePose() {
@@ -237,7 +243,7 @@ async function start() {
       renderer.render(studio, camera);
       return;
     } else if (screen === 'playing') {
-      changeFov(portrait ? 58 : 52);
+      changeFov(portrait ? portraitFov(58, 36) : 52);
       const controls = transition ? { ...frame, x: 0, z: 0, orbitX: 0, orbitY: 0, dragX: 0, dragY: 0, actions: noActions } : frame;
       orbit.input(controls, dt);
       const steps = Math.ceil(dt / 0.025);
