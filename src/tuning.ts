@@ -12,4 +12,5 @@ export const DOG = {
   walk: 1.78, run: 5.55, flyBySpeed: 7.1, turn: 9, abandonAt: 7.5,
   interestRange: 9, firstInterest: 1.8, interestCooldown: 32, sniffSeconds: 2.8,
   firstFlyBy: 23, flyByCooldown: 42, recoverySeconds: 4.5,
+  step: 0.23, pathClearance: 0.15, detourRange: 20, replanDelay: 0.45, replanDistance: 1.8,
 };

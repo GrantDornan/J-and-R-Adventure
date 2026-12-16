@@ -11,15 +11,21 @@ export const studioGround: Ground = {
 };
 
 export function canTravel(ground: Ground, a: Point, b: Point, radius: number, step: number) {
-  const count = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 0.58);
+  const distance = Math.hypot(a.x - b.x, a.z - b.z);
+  if (!distance) return true;
+  const count = Math.ceil(distance / 0.25);
   let feet = ground.surface(a.x, a.z);
-  for (let index = 1; index <= count; index++) {
-    const x = a.x + (b.x - a.x) * index / count;
-    const z = a.z + (b.z - a.z) * index / count;
-    if (ground.blocked(x, z, feet, radius, step)) return false;
+  let from = a;
+  for (let index = 0; index <= count; index++) {
+    // Check the first stride closely so a shortcut cannot cut across a corner at our feet.
+    const fraction = index ? index / count : Math.min(0.02 / distance, 0.5 / count);
+    const x = a.x + (b.x - a.x) * fraction;
+    const z = a.z + (b.z - a.z) * fraction;
+    if (ground.safeSurface?.(x, z) === false || ground.blocked(x, z, feet, radius, step, from)) return false;
     const next = ground.surface(x, z);
     if (Math.abs(next - feet) > 0.58) return false;
     feet = next;
+    from = { x, z };
   }
   return true;
 }
