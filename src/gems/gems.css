@@ -1,3 +1,73 @@
+.mode-choices {
+  display: grid;
+  gap: 9px;
+  width: min(100%, 350px);
+  margin-top: clamp(14px, 3vh, 29px);
+}
+.mode-choice {
+  display: grid;
+  grid-template-columns: 27px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  text-align: left;
+  line-height: 1.2;
+}
+.mode-choice strong, .mode-choice small { display: block; }
+.mode-choice small { margin-top: 3px; font-size: .77rem; font-weight: 600; }
+.mode-gem { color: #f4c982; font-size: 1.5rem; font-style: normal; text-align: center; }
+.crystal-menu-card h2 { margin-bottom: 15px; }
+.crystal-menu-card h2 span { display: block; margin-top: 8px; font-size: .55em; letter-spacing: -.035em; }
+.crystal-menu-card p { line-height: 1.45; }
+.crystal-save { font-weight: 750; color: #47654c; }
+.hunt-breakdown { margin: 5px 0 0; font-size: .79rem; color: #48614f; }
+.pier-invitation { color: #285842; font-weight: 780; line-height: 1.35; }
+.pier-guide {
+  position: absolute;
+  top: max(76px, calc(env(safe-area-inset-top) + 67px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 20px);
+  padding: 7px 13px;
+  background: #193d3dec;
+  color: #fff2d4;
+  pointer-events: none;
+}
+.pier-guide small { display: block; white-space: nowrap; }
+#pier-arrow { color: #ffd185; display: block; min-width: 21px; text-align: center; font-size: 1.4rem; }
+.lake-finale {
+  background: linear-gradient(180deg, #123432a8, transparent 24%, transparent 76%, #123432a8);
+}
+.lake-finale h2 {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  padding: 8px 15px;
+  margin: 0;
+  font: 400 clamp(1.1rem, 3.6vw, 1.8rem)/1.12 var(--serif);
+}
+.lake-finale button {
+  position: absolute;
+  bottom: max(15px, env(safe-area-inset-bottom));
+  right: max(15px, env(safe-area-inset-right));
+  padding: 0 15px;
+  min-height: 44px;
+}
+
+@media (max-aspect-ratio: 9/10) {
+  .mode-choices { margin: 15px auto 0; }
+  .mode-choice { min-height: 51px; }
+}
+@media (max-height: 500px) {
+  .mode-choices { gap: 5px; margin-top: 10px; }
+  .mode-choice { min-height: 43px; padding-block: 4px; }
+}
+
 .playing-actions {
   position: absolute;
   display: flex;
@@ -105,11 +175,11 @@
 .journal-progress progress::-webkit-progress-value { background: #507651; }
 .journal-progress progress::-moz-progress-bar { background: #507651; }
 
-.journal-pages { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.6fr); gap: 23px; }
+.journal-pages { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.6fr); gap: 23px; }
 .specimen-list {
   align-content: start;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 .specimen-tile {
@@ -123,11 +193,12 @@
   align-content: center;
   min-height: 64px;
   text-align: center;
-  font-size: .78rem;
+  font-size: .75rem;
   font-weight: 730;
   line-height: 1.24;
 }
 .specimen-tile img { display: block; }
+.specimen-tile span { max-width: 100%; overflow-wrap: break-word; hyphens: auto; }
 button.specimen-tile:hover { background: #dbe9d1; }
 .specimen-tile[aria-pressed="true"] {
   color: #173a29;
@@ -186,10 +257,13 @@ button.specimen-tile:hover { background: #dbe9d1; }
   .playing-screen .location > span { overflow: hidden; text-overflow: ellipsis; }
   .journal-pages { grid-template-columns: 1fr; gap: 16px; }
   .journal-header { margin-bottom: 12px; }
-  .specimen-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .specimen-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
   .specimen-tile { min-height: 47px; font-size: .68rem; padding: 3px; }
   .specimen-tile img { width: 32px; height: 32px; }
   .journal-empty { min-height: 130px; }
+}
+@media (min-width: 651px) and (max-width: 950px) {
+  .specimen-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 480px) {
   .discovery-card { grid-template-columns: 1fr; gap: 14px; text-align: center; }

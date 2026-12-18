@@ -1,6 +1,7 @@
 export type CrystalForm = 'quartz-points' | 'flat-hexagonal-prism' | 'rhombic-dodecahedron' | 'wedge-prism'
   | 'grooved-trigonal-prism' | 'slanted-prism' | 'hexagonal-barrel' | 'octahedron'
-  | 'flattened-prism' | 'cyclic-twin' | 'botryoidal' | 'cube-cluster';
+  | 'flattened-prism' | 'cyclic-twin' | 'botryoidal' | 'cube-cluster'
+  | 'hexagonal-column' | 'garnet-trapezohedron' | 'rhombohedron' | 'needle-spray';
 
 export interface SpecimenFacts {
   name: string;
@@ -155,6 +156,50 @@ export const specimens = {
     property: 'Some fluorite glows when ultraviolet light shines on it.',
     sources: [handbook('fluorite'), { label: 'Geoscience Australia crystal guide', url: 'https://artsandculture.google.com/story/identifying-minerals-geoscience-australia/QgXh9pyyxhIYKQ?hl=en' }],
   },
+  emerald: {
+    form: 'hexagonal-column',
+    name: 'Emerald', color: 0x149761,
+    description: 'Emerald and aquamarine are cousins. Both are crystals of a mineral called beryl.',
+    colors: 'Rich green to bluish green',
+    shape: 'A six-sided column, shown here with a flat top',
+    material: 'Beryl contains beryllium, aluminum, silicon, and oxygen. Tiny amounts of chromium or vanadium can make it green.',
+    formula: 'Be₃Al₂Si₆O₁₈', locations: ['Coscuez, Colombia', 'Kafubu, Zambia'],
+    property: 'Hardness 7½ to 8 on the Mohs scale.',
+    sources: [handbook('beryl'), gia('emerald guide', 'emerald-description'), gia('emerald origins', 'gems-gemology/winter-2019-emerald-geographic-origin-determination')],
+  },
+  spessartine: {
+    form: 'garnet-trapezohedron',
+    name: 'Spessartine Garnet', color: 0xe47723,
+    description: 'Garnets can be orange, too. This kind gets its color from manganese.',
+    colors: 'Vivid orange here. It can also look yellow, red, or brown.',
+    shape: 'This crystal has 24 faces shaped like kites. Some spessartines have twelve diamond-shaped faces instead.',
+    material: 'A garnet made of manganese, aluminum, silicon, and oxygen.',
+    formula: 'Mn₃Al₂(SiO₄)₃', locations: ['Ramona, California', 'Minas Gerais, Brazil'],
+    property: 'Hardness 7 to 7½ on the Mohs scale.',
+    sources: [handbook('spessartine'), gia('spessartine research', 'gems-gemology/winter-2001-spessartine-garnet-california-laurs')],
+  },
+  rhodochrosite: {
+    form: 'rhombohedron',
+    name: 'Rhodochrosite', color: 0xd9507c,
+    description: 'This rosy crystal looks like a cube that has been pushed sideways.',
+    colors: 'Pink, rose-red, or cherry-red, sometimes in pale bands',
+    shape: 'A slanted block whose six faces are diamond-shaped, called a rhombohedron',
+    material: 'Manganese carbonate contains manganese, carbon, and oxygen.',
+    formula: 'MnCO₃', locations: ['Alma, Colorado', 'Cavnic, Romania'],
+    property: 'Hardness 3½ to 4. Quartz can scratch it.',
+    sources: [handbook('rhodochrosite'), { label: 'Denver Museum of Nature & Science', url: 'https://www.dmns.org/media/bkhfnvxq/state-symbols-scavenger-hunt-english.pdf' }],
+  },
+  aragonite: {
+    form: 'needle-spray',
+    name: 'Aragonite', color: 0xf1dfad,
+    description: 'Some sea animals use aragonite to build their shells.',
+    colors: 'Creamy white here. It can be clear or pale yellow, blue, green, or pink.',
+    shape: 'This cluster has slender, needle-like crystals. Thicker prisms can also grow.',
+    material: 'Calcium carbonate contains calcium, carbon, and oxygen.',
+    formula: 'CaCO₃', locations: ['Molina de Aragón, Spain', 'Bisbee, Arizona'],
+    property: 'Aragonite and calcite have the same ingredients, but the pieces are arranged in different patterns.',
+    sources: [handbook('aragonite')],
+  },
 } satisfies Record<string, SpecimenFacts>;
 
 export type GemId = keyof typeof specimens;
@@ -165,19 +210,24 @@ export interface GemPlacement {
   x: number;
   z: number;
   landmark: string;
+  hunt: 'trail' | 'hidden';
 }
 
 export const pinecrestGems: readonly GemPlacement[] = [
-  { id: 'amethyst', x: 1.9, z: 31, landmark: 'Wildflower Meadow trail' },
-  { id: 'aquamarine', x: 1.35, z: 5.7, landmark: 'Fernwater River bridge' },
-  { id: 'almandine', x: -19, z: -28, landmark: 'Fernwood Trail entrance' },
-  { id: 'peridot', x: -46.9, z: -27.8, landmark: 'Stump near Lookout sign' },
-  { id: 'rubellite', x: -66.4, z: -55, landmark: 'Upper Fernwood Trail' },
-  { id: 'topaz', x: -80.5, z: -110.4, landmark: 'Pinecrest mountain switchback' },
-  { id: 'ruby', x: -34, z: -146.5, landmark: 'High mountain trail' },
-  { id: 'spinel', x: 14.3, z: -105, landmark: 'Valley View lookout' },
-  { id: 'tanzanite', x: 63, z: -121.5, landmark: 'Downhill trail toward Willow Lake' },
-  { id: 'chrysoberyl', x: 86.3, z: -35.25, landmark: 'Willow Lake dock' },
-  { id: 'malachite', x: 55.1, z: 24.8, landmark: 'Meadow return trail' },
-  { id: 'fluorite', x: 19.8, z: 38.6, landmark: 'Meadow cabin yard' },
+  { id: 'amethyst', x: 1.9, z: 31, landmark: 'Wildflower Meadow trail', hunt: 'trail' },
+  { id: 'aquamarine', x: 1.35, z: 5.7, landmark: 'Fernwater River bridge', hunt: 'trail' },
+  { id: 'almandine', x: -19, z: -28, landmark: 'Fernwood Trail entrance', hunt: 'trail' },
+  { id: 'rubellite', x: -66.4, z: -55, landmark: 'Upper Fernwood Trail', hunt: 'trail' },
+  { id: 'topaz', x: -80.5, z: -110.4, landmark: 'Pinecrest mountain switchback', hunt: 'trail' },
+  { id: 'ruby', x: -34, z: -146.5, landmark: 'High mountain trail', hunt: 'trail' },
+  { id: 'spinel', x: 14.3, z: -105, landmark: 'Valley View lookout path', hunt: 'trail' },
+  { id: 'tanzanite', x: 63, z: -121.5, landmark: 'Downhill trail toward Willow Lake', hunt: 'trail' },
+  { id: 'fluorite', x: 23, z: 27, landmark: 'Behind the meadow cabin', hunt: 'hidden' },
+  { id: 'spessartine', x: -27, z: -14, landmark: 'Past the fallen log in Fernwood', hunt: 'hidden' },
+  { id: 'peridot', x: -46.2, z: -35.6, landmark: 'Woods beyond the Lookout stump', hunt: 'hidden' },
+  { id: 'emerald', x: -81, z: -68, landmark: 'Pines above the fern patch', hunt: 'hidden' },
+  { id: 'rhodochrosite', x: -5, z: -117, landmark: 'Beyond the summit boulders', hunt: 'hidden' },
+  { id: 'aragonite', x: 105, z: -56, landmark: 'Willow Lake’s north shore', hunt: 'hidden' },
+  { id: 'chrysoberyl', x: 81.5, z: -44.5, landmark: 'Shoreline grove north of the pier', hunt: 'hidden' },
+  { id: 'malachite', x: 64, z: 37, landmark: 'Tall grass beyond the return trail', hunt: 'hidden' },
 ];

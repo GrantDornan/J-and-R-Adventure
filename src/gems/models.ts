@@ -31,6 +31,21 @@ function garnet() {
   return new ConvexGeometry(vertices).scale(0.18, 0.18, 0.18);
 }
 
+function trapezohedron() {
+  // The polar dual of a rhombicuboctahedron has 24 kite-shaped faces.
+  const root = Math.SQRT2;
+  const vertices = [];
+  for (const sign of [-1, 1]) for (let axis = 0; axis < 3; axis++) {
+    vertices.push(new T.Vector3().setComponent(axis, sign / (1 + root)));
+  }
+  for (const a of [-1, 1]) for (const b of [-1, 1]) {
+    vertices.push(new T.Vector3(a, b, 0).divideScalar(2 + root),
+      new T.Vector3(a, 0, b).divideScalar(2 + root), new T.Vector3(0, a, b).divideScalar(2 + root));
+    for (const c of [-1, 1]) vertices.push(new T.Vector3(a, b, c).divideScalar(3 + root));
+  }
+  return new ConvexGeometry(vertices);
+}
+
 export function specimenModel(id: GemId) {
   const body = new T.Group();
   const { color, form } = specimens[id];
@@ -125,6 +140,37 @@ export function specimenModel(id: GemId) {
       smaller.rotation.y = 0.45;
       smaller.scale.setScalar(0.32);
       add(cube, 0.86, 0.08, 0.54, -0.075).scale.setScalar(0.25);
+      break;
+    }
+    case 'hexagonal-column': {
+      const column = new T.CylinderGeometry(0.29, 0.29, 0.56, 6);
+      add(column, 1, 0, 0.28).rotation.set(0.09, 0.24, -0.2);
+      add(column, 0.63, 0.23, 0.16, 0.07).scale.set(0.64, 0.53, 0.64);
+      break;
+    }
+    case 'garnet-trapezohedron':
+      add(trapezohedron()).rotation.set(0.31, 0.18, -0.12);
+      break;
+    case 'rhombohedron': {
+      const edgeA = new T.Vector3(0.53, 0, 0);
+      const edgeB = new T.Vector3(0.265, 0, Math.sqrt(3) * 0.265);
+      const edgeC = new T.Vector3(0.265, Math.sqrt(2 / 3) * 0.53, 0.265 / Math.sqrt(3));
+      const points = [];
+      for (const a of [0, 1]) for (const b of [0, 1]) for (const c of [0, 1]) {
+        points.push(edgeA.clone().multiplyScalar(a).addScaledVector(edgeB, b).addScaledVector(edgeC, c));
+      }
+      add(new ConvexGeometry(points)).rotation.set(0, 0.48, -0.12);
+      break;
+    }
+    case 'needle-spray': {
+      const needle = prism(regular(4), [[0, 0.065, 0.065], [0.7, 0.055, 0.055], [0.81, 0.027, 0.01]]);
+      for (let i = 0; i < 14; i++) {
+        const angle = i * 2.39996;
+        const distance = 0.015 + i * 0.009;
+        const sprig = add(needle, 0.67 + (i % 4) * 0.12, Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
+        sprig.rotation.set(Math.sin(angle) * distance * 7, angle, Math.cos(angle) * distance * 7);
+        sprig.scale.setScalar(0.66 + (i % 5) * 0.095);
+      }
       break;
     }
   }

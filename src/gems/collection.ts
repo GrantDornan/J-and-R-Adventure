@@ -4,6 +4,7 @@ import { specimenModel, specimenPortraits } from './models';
 import { pinecrestGems, specimenIds, type GemId, type GemPlacement } from './specimens';
 
 const storagePrefix = 'jra-gem-v1:';
+const finaleKey = 'jra-crystal-peaks-finale-v1';
 const knownIds = new Set<string>(specimenIds);
 const reach = 1.02;
 
@@ -57,13 +58,17 @@ export function withinReach(ground: Ground, position: T.Vector3, placement: GemP
 
 export class GemCollection {
   readonly portraits: ReadonlyMap<GemId, string>;
-  private discoveries = new Set<GemId>();
-  private placed: PlacedGem[] = [];
+  private readonly discoveries = new Set<GemId>();
+  private readonly placed: PlacedGem[] = [];
+  private readonly group = new T.Group();
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  private finaleSeen = this.wasSaved(finaleKey);
 
   constructor(scene: T.Scene, private readonly ground: Ground, renderer: T.WebGLRenderer,
-    private readonly onCount: (count: number) => void,
+    private readonly onCount: (found: ReadonlySet<GemId>) => void,
     readonly placements: readonly GemPlacement[] = pinecrestGems) {
+    this.group.visible = false;
+    scene.add(this.group);
     const models = new Map(specimenIds.map((id) => [id, specimenModel(id)]));
     this.portraits = specimenPortraits(renderer, models);
     const sparkle = sparkleTexture();
@@ -77,43 +82,75 @@ export class GemCollection {
       }));
       glint.position.set(0.23, 0.7, 0.09);
       glint.scale.setScalar(0.59);
+      glint.visible = placement.hunt === 'trail';
       model.position.y = 0.045;
       root.name = `Collectible ${id}`;
       root.position.set(x, height, z);
       root.add(model, glint);
-      scene.add(root);
+      this.group.add(root);
       this.placed.push({ placement, height, root, glint });
     }
     for (const id of specimenIds) {
-      if (this.wasSaved(id)) this.markFound(id);
+      if (this.wasSaved(storagePrefix + id)) this.discoveries.add(id);
     }
-    this.onCount(this.found.size);
+    this.refresh();
     window.addEventListener('storage', (event) => {
-      if (!event.key?.startsWith(storagePrefix) || event.newValue !== '1') return;
+      if (event.key === null) {
+        this.discoveries.clear();
+        this.finaleSeen = false;
+        this.refresh();
+        return;
+      }
+      if (event.key === finaleKey) this.finaleSeen = event.newValue === '1';
+      if (!event.key.startsWith(storagePrefix)) return;
       const id = event.key.slice(storagePrefix.length);
-      if (knownIds.has(id)) this.markFound(id as GemId);
+      if (!knownIds.has(id)) return;
+      if (event.newValue === '1') this.discoveries.add(id as GemId);
+      else this.discoveries.delete(id as GemId);
+      this.refresh();
     });
   }
 
   get found(): ReadonlySet<GemId> { return this.discoveries; }
+  get complete() { return this.placements.every(({ id }) => this.discoveries.has(id)); }
+  get finaleReady() { return this.complete && !this.finaleSeen; }
 
-  private wasSaved(id: GemId) {
+  setActive(active: boolean) { this.group.visible = active; }
+
+  finishFinale() {
+    if (!this.complete) return;
+    this.finaleSeen = true;
+    try { localStorage.setItem(finaleKey, '1'); } catch { /* The session still remembers the finale. */ }
+  }
+
+  reset() {
+    this.discoveries.clear();
+    this.finaleSeen = false;
     try {
-      return localStorage.getItem(storagePrefix + id) === '1';
+      for (const id of specimenIds) localStorage.removeItem(storagePrefix + id);
+      localStorage.removeItem(finaleKey);
+    } catch { /* Reset the session when browser storage is unavailable. */ }
+    this.refresh();
+  }
+
+  private wasSaved(key: string) {
+    try {
+      return localStorage.getItem(key) === '1';
     } catch { return false; }
   }
 
-  private markFound(id: GemId) {
-    this.discoveries.add(id);
-    for (const item of this.placed) if (item.placement.id === id) item.root.visible = false;
-    this.onCount(this.found.size);
+  private refresh() {
+    for (const { root, placement } of this.placed) root.visible = !this.discoveries.has(placement.id);
+    this.onCount(this.found);
   }
 
-  update(time: number) {
-    if (this.reducedMotion.matches) return;
+  update(time: number, player: T.Vector3) {
+    if (!this.group.visible) return;
     for (let index = 0; index < this.placed.length; index++) {
-      const { root, glint } = this.placed[index];
+      const { root, glint, placement } = this.placed[index];
       if (!root.visible) continue;
+      glint.visible = placement.hunt === 'trail' || Math.hypot(player.x - placement.x, player.z - placement.z) < 3.25;
+      if (!glint.visible || this.reducedMotion.matches) continue;
       const shimmer = 0.5 + 0.5 * Math.sin(time * 3.7 + index * 0.71);
       glint.material.opacity = 0.44 + shimmer * 0.49;
       glint.scale.setScalar(0.46 + shimmer * 0.22);
@@ -122,12 +159,14 @@ export class GemCollection {
   }
 
   pickup(position: T.Vector3) {
+    if (!this.group.visible) return undefined;
     const item = this.placed.find(({ root, placement, height }) =>
       root.visible && withinReach(this.ground, position, placement, height));
     if (!item) return undefined;
     const { id } = item.placement;
-    const saved = this.wasSaved(id);
-    this.markFound(id);
+    const saved = this.wasSaved(storagePrefix + id);
+    this.discoveries.add(id);
+    this.refresh();
     if (saved) return undefined;
     try {
       // Store each gem independently so pickups in two tabs cannot overwrite each other.

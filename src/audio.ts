@@ -7,6 +7,8 @@ export class AdventureAudio {
   readonly volume = { ...defaults };
   private context?: AudioContext;
   private bus?: Record<Channel, GainNode>;
+  private finaleGain?: GainNode;
+  private finaleBeat = -1;
   private wind?: GainNode;
   private water?: GainNode;
   private footNoise?: AudioBuffer;
@@ -35,6 +37,9 @@ export class AdventureAudio {
         bus[key].connect(context.destination);
       }
       this.bus = bus;
+      this.finaleGain = context.createGain();
+      this.finaleGain.gain.value = 0;
+      this.finaleGain.connect(bus.music);
       const noise = context.createBuffer(1, context.sampleRate * 4, context.sampleRate);
       const data = noise.getChannelData(0);
       let previous = 0;
@@ -84,7 +89,8 @@ export class AdventureAudio {
     }
   }
 
-  private tone(channel: Channel, time: number, from: number, to: number, duration: number, amplitude: number, type: OscillatorType) {
+  private tone(channel: Channel, time: number, from: number, to: number, duration: number, amplitude: number,
+    type: OscillatorType, destination = this.bus![channel]) {
     const context = this.context!;
     const voice = context.createOscillator();
     voice.type = type;
@@ -94,9 +100,41 @@ export class AdventureAudio {
     gain.gain.setValueAtTime(0.0001, time);
     gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, amplitude), time + Math.min(0.032, duration / 4));
     gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-    voice.connect(gain).connect(this.bus![channel]);
+    voice.connect(gain).connect(destination);
     voice.start(time);
     voice.stop(time + duration + 0.02);
+  }
+
+  startFinale() {
+    this.finaleBeat = -1;
+    if (!this.context || !this.finaleGain) return;
+    this.finaleGain.gain.cancelScheduledValues(this.context.currentTime);
+    this.finaleGain.gain.setValueAtTime(1, this.context.currentTime);
+  }
+
+  updateFinale(elapsed: number) {
+    if (!this.context || this.context.state !== 'running' || !this.finaleGain) return;
+    const beat = Math.floor(elapsed * 2);
+    if (beat === this.finaleBeat || beat >= fanfare.length) return;
+    this.finaleBeat = beat;
+    const time = this.context.currentTime;
+    const note = (semitones: number, delay: number, duration: number, amplitude: number, voice: OscillatorType) => {
+      const hertz = 261.63 * 2 ** (semitones / 12);
+      this.tone('music', time + delay, hertz, hertz, duration, amplitude, voice, this.finaleGain);
+    };
+    note(fanfare[beat], 0, beat === fanfare.length - 1 ? 1.1 : 0.42, 0.13, 'triangle');
+    note(fanfare[beat] + 12, 0.015, 0.22, 0.05, 'sine');
+    if (beat % 2 === 1) note(fanfare[beat] + 7, 0.24, 0.18, 0.047, 'sine');
+    if (beat % 4 === 0) {
+      const [bass, third] = fanfareChords[beat / 4];
+      note(bass - 12, 0, 0.89, 0.17, 'sine');
+      note(bass + third, 0.035, 0.62, 0.07, 'triangle');
+      note(bass + 7, 0.065, 0.66, 0.06, 'sine');
+    }
+  }
+
+  stopFinale() {
+    if (this.context && this.finaleGain) this.finaleGain.gain.setTargetAtTime(0, this.context.currentTime, 0.055);
   }
 
   update(x: number, z: number, speed: number, footstep: boolean, onTrail: boolean, dt: number) {
@@ -143,3 +181,8 @@ export class AdventureAudio {
     }
   }
 }
+
+// A 120 BPM melody and chord progression written for the lake choreography.
+const fanfare = [12, 16, 19, 16, 17, 21, 24, 21, 19, 23, 26, 23, 24, 19, 16, 12,
+  16, 19, 21, 24, 22, 21, 17, 14, 19, 23, 26, 29, 28, 24, 21, 16, 17, 21, 24, 29, 31, 28, 24, 24];
+const fanfareChords = [[0, 4], [5, 4], [7, 4], [0, 4], [9, 3], [2, 3], [7, 4], [9, 3], [5, 4], [0, 4]];

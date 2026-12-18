@@ -34,9 +34,17 @@ Open [the production preview](http://localhost:4173/j-and-r-adventure/). The fir
 
 Stand still to start a trick. Moving cancels it. Pause to review controls, adjust the three audio channels, replay the introduction, or reunite both characters in the meadow. Some browsers only expose a connected controller after a button press. Physical face positions follow the [standard browser gamepad layout](https://www.w3.org/TR/gamepad/).
 
-## Gem hunt
+## Game modes
 
-Look for a sparkle along the meadow trail. Walk up to a gem to add it to the journal and see a celebration. Discoveries are saved in the browser on the device you play on. The journal records where you found each specimen in Pinecrest and links to sources for its real-world facts.
+**Explore Pinecrest** starts the original Josephine and Ramona Adventure. **Crystal Peaks: A Junior Gemologist’s Adventure** opens the gem hunt on the same map. Use **Pause → Main menu** to switch modes.
+
+## Crystal Peaks gem hunt
+
+Find eight gems along the trails and eight tucked away off the trails. Walk up to a gem to add it to the Gem Journal and see a celebration. The journal records where you found each specimen in Pinecrest and links to sources for its real-world facts.
+
+After collecting all 16, follow the arrow to the wooden pier at Willow Lake. Walk to the end of the pier to start the show. The **Music** setting also controls the show’s fanfare.
+
+Choose **Continue gem hunt** to load the discoveries from this browser. Choose **New game** in the Crystal Peaks menu and confirm to clear the journal and make the lake show available again after the next complete hunt.
 
 [Specimen facts and Pinecrest placements](src/gems/specimens.ts) are editable data. Keep each specimen ID stable when adjusting a fact or moving a gem so existing journal progress still matches.
 
