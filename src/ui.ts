@@ -1,8 +1,11 @@
 import type { Controls, Device } from './input';
 import type { AdventureAudio, Channel } from './audio';
+import { GemJournal, gemScreens } from './gems/journal';
 
-export type Command = 'play' | 'skip' | 'explore' | 'pause' | 'resume' | 'replay' | 'return' | 'guide' | 'back' | 'sound';
-export type Screen = 'loading' | 'error' | 'title' | 'intro' | 'playing' | 'paused' | 'guide' | 'sound';
+export type Command = 'play' | 'skip' | 'explore' | 'pause' | 'resume' | 'replay' | 'return' | 'guide' | 'back' | 'sound'
+  | 'journal' | 'close-journal' | 'skip-celebration' | 'dismiss-discovery';
+export type Screen = 'loading' | 'error' | 'title' | 'intro' | 'playing' | 'paused' | 'guide' | 'sound'
+  | 'celebrating' | 'discovery' | 'journal';
 
 const controls = [
   ['Move', 'W A S D', 'Left stick', 'Thumbstick'],
@@ -10,6 +13,7 @@ const controls = [
   ['Look', 'Drag or arrow keys', 'Right stick', 'Drag right side'],
   ['Jump', 'Space', 'Bottom face (B)', 'Jump'],
   ['Trick', 'F', 'Left face (Y)', 'Trick'],
+  ['Gem journal', 'J', 'Top face (X)', 'Gem button'],
   ['Pause', 'Esc', '+ / Start', 'Pause'],
   ['Menus', 'Tab, then Enter', 'D-pad, then bottom face', 'Tap a button'],
 ];
@@ -23,6 +27,7 @@ export class Interface {
   readonly knob: HTMLElement;
   readonly jump: HTMLElement;
   readonly trick: HTMLElement;
+  readonly gems: GemJournal;
   private current: Screen = 'loading';
   private lastDevice?: Device;
   private lastPlace = '';
@@ -63,7 +68,10 @@ export class Interface {
       </section>
       <div class="screen playing-screen" id="playing" hidden>
         <span class="glass location" id="place"><i class="pin" aria-hidden="true"></i><span></span></span>
-        <button class="glass pause-button" data-command="pause" aria-label="Pause"><i aria-hidden="true"></i><span>Pause</span></button>
+        <div class="playing-actions">
+          <button class="glass gem-hud" data-command="journal" aria-label="Gem journal"><span class="gem-hud-icon" aria-hidden="true">◆</span><span class="gem-hud-label">Gem journal</span><span id="gem-hud-count"></span></button>
+          <button class="glass pause-button" data-command="pause" aria-label="Pause"><i aria-hidden="true"></i><span>Pause</span></button>
+        </div>
         <p class="glass hints" id="hints"></p>
         <div id="touch-controls" hidden>
           <div id="stick" aria-label="Move with thumbstick"><span id="knob"></span></div>
@@ -78,6 +86,7 @@ export class Interface {
             <button class="primary" data-command="resume">Keep exploring <span aria-hidden="true">→</span></button>
             <button data-command="return">Return to meadow</button>
             <button data-command="replay">Replay introduction</button>
+            <button data-command="journal">Gem journal</button>
             <div class="menu-row"><button data-command="guide">Controls</button><button data-command="sound">Sound</button></div>
           </div>
         </div>
@@ -99,8 +108,10 @@ export class Interface {
           <button class="primary" data-command="back">Back</button>
         </div>
       </section>
+      ${gemScreens}
       <div class="transition" id="transition" aria-hidden="true"></div>
     `;
+    this.gems = new GemJournal(root);
     this.stick = $(root, 'stick');
     this.knob = $(root, 'knob');
     this.jump = $(root, 'jump');
@@ -122,7 +133,7 @@ export class Interface {
   }
 
   private focusOptions() {
-    return Array.from($(this.root, this.current).querySelectorAll<HTMLElement>('button:not(:disabled), input'))
+    return Array.from($(this.root, this.current).querySelectorAll<HTMLElement>('button:not(:disabled), input, a[href]'))
       .filter((item) => !item.hidden && item.getClientRects().length > 0 && !item.closest('[inert]'));
   }
 
@@ -179,11 +190,11 @@ export class Interface {
         const slider = items[index] as HTMLInputElement;
         slider.value = String(Math.max(0, Math.min(100, slider.valueAsNumber + direction * 8)));
         slider.dispatchEvent(new Event('input', { bubbles: true }));
-      } else items[index < 0 ? 0 : (index + direction + items.length) % items.length].focus({ preventScroll: true });
+      } else items[index < 0 ? 0 : (index + direction + items.length) % items.length].focus({ preventScroll: this.current !== 'journal' });
     }
     if (frame.actions.has('confirm')) {
       const focused = items[index];
-      if (focused instanceof HTMLButtonElement) focused.click();
+      if (focused instanceof HTMLButtonElement || focused instanceof HTMLAnchorElement) focused.click();
       else if (focused instanceof HTMLInputElement) items[(index + 1) % items.length]?.focus();
       else this.focusDefault();
     }

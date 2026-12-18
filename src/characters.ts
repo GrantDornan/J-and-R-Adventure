@@ -3,7 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { DOG, PLAYER } from './tuning';
 
 export const CLIPS = {
-  player: { idle: 'Idle_7', walk: 'Walking', run: 'Running', jump: 'Jump_Over_Obstacle_2_inplace', intro: 'Wave_One_Hand' },
+  player: { idle: 'Idle_7', walk: 'Walking', run: 'Running', jump: 'Jump_Over_Obstacle_2_inplace', intro: 'Wave_One_Hand', celebration: 'Victory_Fist_Pump' },
   tricks: ['jumping_jacks', 'FunnyDancing_01', 'Victory_Fist_Pump', 'Wave_One_Hand', 'air_squat', 'push_up_to_idle', 'ymca_dance', 'Cardio_Dance'],
   dog: { idle: 'dog_idle', walk: 'dog_walk', run: 'dog_run', investigate: 'dog_chigouliang', react: 'dog_yaoweiba' },
 };

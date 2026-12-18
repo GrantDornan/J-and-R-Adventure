@@ -2,6 +2,9 @@ import * as T from 'three';
 import { AdventureAudio } from './audio';
 import { CLIPS, loadCharacters } from './characters';
 import { Companion } from './companion';
+import { GemCelebration } from './gems/celebration';
+import { GemCollection } from './gems/collection';
+import type { GemPlacement } from './gems/specimens';
 import { Input, type Controls } from './input';
 import { OrbitCamera, Player, turnToward } from './movement';
 import { buildStudio } from './studio';
@@ -9,12 +12,14 @@ import { Interface, type Command, type Screen } from './ui';
 import { createWorld, MEADOW, placeName } from './world';
 import { trailDistance } from './world/landscape';
 import './style.css';
+import './gems/gems.css';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
 const audio = new AdventureAudio();
 const ui = new Interface(document.querySelector('#interface')!, audio, command);
 let screen: Screen = 'loading';
 let guideFrom: 'title' | 'paused' = 'title';
+let journalFrom: 'playing' | 'paused' = 'playing';
 let transition: { time: number; changed: boolean } | undefined;
 let frameFailed = false;
 let audioFailed = false;
@@ -28,6 +33,8 @@ buildStudio(studio);
 let world: ReturnType<typeof createWorld>;
 let player: Player;
 let companion: Companion;
+let collection: GemCollection;
+let celebration: GemCelebration | undefined;
 let introTime = 0;
 let introStage: 'josephine' | 'ramona' | 'ready' = 'josephine';
 let waved = false;
@@ -50,7 +57,17 @@ function command(action: Command) {
     else walkOutside();
   } else if (action === 'pause' && screen === 'playing') show('paused');
   else if (action === 'resume' && screen === 'paused') show('playing');
-  else if (action === 'guide' && (screen === 'title' || screen === 'paused')) {
+  else if (action === 'journal' && (screen === 'playing' || screen === 'paused')) {
+    journalFrom = screen;
+    ui.gems.open(collection.found, collection.portraits, collection.placements);
+    show('journal');
+  } else if (action === 'close-journal' && screen === 'journal') show(journalFrom);
+  else if (action === 'skip-celebration' && screen === 'celebrating') showDiscovery();
+  else if (action === 'dismiss-discovery' && screen === 'discovery') {
+    celebration?.close();
+    celebration = undefined;
+    show('playing');
+  } else if (action === 'guide' && (screen === 'title' || screen === 'paused')) {
     guideFrom = screen;
     ui.guideFrom(guideFrom);
     show('guide');
@@ -75,6 +92,17 @@ function withAudio(update: () => void) {
     audioFailed = true;
     console.warn('Game audio stopped.', error);
   }
+}
+
+function celebrateGem(gem: GemPlacement) {
+  ui.gems.discover(gem, collection.found.size, collection.portraits);
+  celebration = new GemCelebration(player, companion, camera, world.ground);
+  show('celebrating');
+}
+
+function showDiscovery() {
+  celebration?.settle();
+  show('discovery');
 }
 
 function attachCharacters(scene: T.Scene) {
@@ -218,6 +246,7 @@ async function start() {
     world = createWorld();
     player = new Player(characters.player);
     companion = new Companion(characters.dog, world.ground);
+    collection = new GemCollection(world.scene, world.ground, renderer, (count) => ui.gems.count(count));
     setTitlePose();
     updateTitle(0, 0);
     world.update(0, player.character.root.position, camera);
@@ -234,6 +263,7 @@ async function start() {
     previous = now;
     time += dt;
     const frame = input.read();
+    const initialScreen = screen;
 
     if (transition) {
       transition.time += dt;
@@ -247,7 +277,12 @@ async function start() {
       if (frame.actions.has('pause')) {
         if (screen === 'playing' || screen === 'paused') command(screen === 'playing' ? 'pause' : 'resume');
         else if (screen === 'guide' || screen === 'sound') command('back');
+        else if (screen === 'journal') command('close-journal');
+        else if (screen === 'celebrating') command('skip-celebration');
+        else if (screen === 'discovery') command('dismiss-discovery');
         frame.actions.clear();
+      } else if (frame.actions.has('journal') && (screen === 'playing' || screen === 'paused' || screen === 'journal')) {
+        command(screen === 'journal' ? 'close-journal' : 'journal');
       } else if (screen !== 'playing') ui.menuInput(frame);
     }
 
@@ -260,7 +295,8 @@ async function start() {
       return;
     } else if (screen === 'playing') {
       changeFov(portrait ? portraitFov(58, 36) : 52);
-      const controls = transition ? { ...frame, x: 0, z: 0, orbitX: 0, orbitY: 0, dragX: 0, dragY: 0, actions: noActions } : frame;
+      const controls = transition || initialScreen !== 'playing'
+        ? { ...frame, x: 0, z: 0, orbitX: 0, orbitY: 0, dragX: 0, dragY: 0, actions: noActions } : frame;
       orbit.input(controls, dt);
       const steps = Math.ceil(dt / 0.025);
       const step = dt / steps;
@@ -276,9 +312,16 @@ async function start() {
       ui.updateHints(frame.device);
       ui.place(placeName(position.x, position.z));
       withAudio(() => audio.update(position.x, position.z, player.speed, footstep, trailDistance(position.x, position.z) < 1.8, dt));
+      const gem = player.grounded && !transition ? collection.pickup(position) : undefined;
+      if (gem) celebrateGem(gem);
+    } else if (celebration && (screen === 'celebrating' || screen === 'discovery')) {
+      celebration.update(dt);
+      if (screen === 'celebrating' && celebration.finished) showDiscovery();
     }
-    world.update(time, player.character.root.position, camera);
-    renderer.render(world.scene, camera);
+    const view = celebration?.camera ?? camera;
+    collection.update(time);
+    world.update(time, player.character.root.position, view);
+    renderer.render(world.scene, view);
   }
   renderer.setAnimationLoop((now) => {
     try {
@@ -290,6 +333,8 @@ async function start() {
       frameFailed = true;
       transition = undefined;
       ui.fade(false);
+      celebration?.close();
+      celebration = undefined;
       show('paused');
     }
   });

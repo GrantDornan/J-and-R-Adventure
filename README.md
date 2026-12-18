@@ -28,10 +28,17 @@ Open [the production preview](http://localhost:4173/j-and-r-adventure/). The fir
 | Look | Drag or use arrow keys | Right stick | Drag on the right side |
 | Jump | Space | Bottom face button (B) | Jump |
 | Trick | F | Left face button (Y) | Trick |
+| Gem journal | J | Top face button (X) | Gem button |
 | Pause or resume | Esc | + / Start | Pause, then Keep exploring |
 | Navigate and confirm | Tab, then Enter | D-pad, then bottom face button | Tap |
 
 Stand still to start a trick. Moving cancels it. Pause to review controls, adjust the three audio channels, replay the introduction, or reunite both characters in the meadow. Some browsers only expose a connected controller after a button press. Physical face positions follow the [standard browser gamepad layout](https://www.w3.org/TR/gamepad/).
+
+## Gem hunt
+
+Look for a sparkle along the meadow trail. Walk up to a gem to add it to the journal and see a celebration. Discoveries are saved in the browser on the device you play on. The journal records where you found each specimen in Pinecrest and links to sources for its real-world facts.
+
+[Specimen facts and Pinecrest placements](src/gems/specimens.ts) are editable data. Keep each specimen ID stable when adjusting a fact or moving a gem so existing journal progress still matches.
 
 ## Clip mapping
 

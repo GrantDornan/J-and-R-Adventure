@@ -1,0 +1,198 @@
+.playing-actions {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+  top: max(18px, calc(env(safe-area-inset-top) + 6px));
+  right: max(18px, calc(env(safe-area-inset-right) + 6px));
+}
+.playing-actions .pause-button { position: static; }
+.gem-hud {
+  padding: 0 11px;
+  gap: 7px;
+  min-height: 42px;
+  border-radius: 10px;
+}
+.gem-hud-icon { color: #f0cd93; font-size: 1.08rem; }
+#gem-hud-count { font-variant-numeric: tabular-nums; color: #f5d59c; }
+
+.gem-celebration {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(19px, calc(env(safe-area-inset-top) + 10px)) 12px max(23px, calc(env(safe-area-inset-bottom) + 12px));
+  background: linear-gradient(#17322530, transparent 26%, transparent 75%, #17322530);
+}
+.gem-celebration h2 {
+  margin: 0;
+  min-height: 58px;
+  white-space: normal;
+  text-align: center;
+  font: 400 clamp(1.7rem, 5vw, 3.1rem)/1.04 var(--serif);
+  letter-spacing: -.035em;
+}
+.gem-celebration button { background: #203b30f2; }
+
+.discovery-card, .journal-card {
+  color: #263f32;
+  background: #fbf5e8;
+  border: 1px solid #fffaee;
+  border-radius: 24px;
+  box-shadow: 0 24px 65px #10271cbf;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.discovery-card {
+  width: min(100%, 590px);
+  display: grid;
+  grid-template-columns: minmax(135px, .86fr) minmax(0, 1.14fr);
+  align-items: center;
+  gap: 24px;
+  padding: clamp(16px, 3.7vw, 31px);
+}
+.gem-mat {
+  display: grid;
+  place-items: center;
+  border: 1px solid #ded4ba;
+  border-radius: 15px;
+  background:
+    radial-gradient(ellipse 65% 16% at 50% 77%, color-mix(in srgb, var(--specimen, #527a58) 21%, #68745460), transparent),
+    radial-gradient(ellipse at 50% 37%, #fffaf0, color-mix(in srgb, var(--specimen, #527a58) 16%, #ede6d1));
+}
+.gem-mat img { display: block; object-fit: contain; width: 100%; height: auto; }
+.discovery-mat { min-width: 0; }
+.discovery-copy h2, .journal-header h2, .journal-summary h3 {
+  font: 400 clamp(2rem, 6vw, 3.45rem)/1.02 var(--serif);
+  letter-spacing: -.056em;
+  margin: 0;
+}
+.gem-kicker {
+  margin: 0 0 7px;
+  color: #4d6651;
+  font-size: .83rem;
+  font-weight: 750;
+}
+#discovery-fact { margin: 12px 0 20px; font-size: 1.02rem; line-height: 1.5; }
+.discovery-copy .primary { margin-bottom: 5px; }
+
+.journal-card {
+  width: min(100%, 975px);
+  padding: clamp(15px, 3vw, 31px);
+}
+.journal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 19px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #d8cfb7;
+}
+.journal-header .light-button { min-height: 42px; }
+.journal-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: .85rem;
+  font-weight: 720;
+  color: #496653;
+}
+.journal-progress progress { width: min(23vw, 128px); background: #dedbc9; }
+.journal-progress progress::-webkit-progress-bar { background: #dedbc9; }
+.journal-progress progress::-webkit-progress-value { background: #507651; }
+.journal-progress progress::-moz-progress-bar { background: #507651; }
+
+.journal-pages { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.6fr); gap: 23px; }
+.specimen-list {
+  align-content: start;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.specimen-tile {
+  background: #eaf0df;
+  color: #254330;
+  border: 1px solid #d5dec9;
+  border-radius: 11px;
+  padding: 5px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-height: 64px;
+  text-align: center;
+  font-size: .78rem;
+  font-weight: 730;
+  line-height: 1.24;
+}
+.specimen-tile img { display: block; }
+button.specimen-tile:hover { background: #dbe9d1; }
+.specimen-tile[aria-pressed="true"] {
+  color: #173a29;
+  background: #dce9d0;
+  border-color: #547b57;
+  box-shadow: inset 0 0 0 1px #547b57;
+}
+.specimen-locked {
+  background: #f0eadb;
+  border-style: dashed;
+  border-color: #d9d0bc;
+  color: #625d50;
+}
+.specimen-locked [aria-hidden] { font-size: 1.3rem; line-height: 1; color: #8b7d62; }
+
+.journal-feature { display: grid; grid-template-columns: minmax(100px, .82fr) minmax(0, 1.55fr); gap: 15px; align-items: center; }
+.journal-summary h3 { font-size: clamp(1.7rem, 4.4vw, 2.7rem); }
+.journal-summary p { margin: 9px 0 0; line-height: 1.42; }
+.journal-summary .gem-found-at { font-size: .77rem; font-weight: 720; color: #4b6552; }
+.gem-found-at span { color: #8d603a; margin-right: 3px; }
+.gem-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 15px;
+  margin: 14px 0;
+}
+.gem-facts > div { min-width: 0; padding-top: 8px; border-top: 1px solid #ded5bf; }
+.gem-facts dt { margin-bottom: 3px; color: #4c5d43; font-weight: 780; font-size: .79rem; }
+.gem-facts dd { margin: 0; line-height: 1.42; font-size: .86rem; }
+.gem-facts .gem-formula { margin-top: 4px; color: #6a4631; font-weight: 680; overflow-wrap: anywhere; }
+.gem-property { grid-column: span 2; }
+.gem-sources { display: flex; flex-wrap: wrap; gap: 6px 10px; border-top: 1px solid #ded5bf; padding-top: 8px; font-size: .75rem; }
+.gem-sources span { font-weight: 750; }
+.gem-sources a { color: #3c6649; text-underline-offset: 3px; border-radius: 2px; }
+.gem-sources a:focus-visible { outline: 3px solid #eda848; outline-offset: 2px; }
+.journal-empty {
+  min-height: 220px;
+  height: 100%;
+  background: #f4edde;
+  border: 1px dashed #ddcfb6;
+  border-radius: 15px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  padding: 20px;
+}
+.journal-empty > span { color: #9e724c; font-size: 3.2rem; line-height: 1; }
+.journal-empty p { margin: 10px 0; }
+
+@media (max-width: 650px) {
+  .gem-hud-label, .playing-actions .pause-button span { display: none; }
+  .playing-actions .pause-button { min-width: 43px; }
+  .playing-actions { gap: 5px; }
+  .playing-screen .location { max-width: calc(100% - 142px); }
+  .playing-screen .location > span { overflow: hidden; text-overflow: ellipsis; }
+  .journal-pages { grid-template-columns: 1fr; gap: 16px; }
+  .journal-header { margin-bottom: 12px; }
+  .specimen-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .specimen-tile { min-height: 47px; font-size: .68rem; padding: 3px; }
+  .specimen-tile img { width: 32px; height: 32px; }
+  .journal-empty { min-height: 130px; }
+}
+@media (max-width: 480px) {
+  .discovery-card { grid-template-columns: 1fr; gap: 14px; text-align: center; }
+  .discovery-mat { width: min(50%, 155px); justify-self: center; }
+  .gem-celebration h2 { min-height: 47px; }
+}
