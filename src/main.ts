@@ -4,8 +4,11 @@ import { CLIPS, loadCharacters } from './characters';
 import { Companion } from './companion';
 import { GemCelebration } from './gems/celebration';
 import { GemCollection } from './gems/collection';
-import type { GemPlacement } from './gems/specimens';
+import { LakeFinale } from './gems/lake-finale';
+import { atPierTip, PierGuide } from './gems/pier';
+import { specimenIds, type GemPlacement } from './gems/specimens';
 import { Input, type Controls } from './input';
+import { defaultMode, type GameMode } from './modes';
 import { OrbitCamera, Player, turnToward } from './movement';
 import { buildStudio } from './studio';
 import { Interface, type Command, type Screen } from './ui';
@@ -18,6 +21,7 @@ const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
 const audio = new AdventureAudio();
 const ui = new Interface(document.querySelector('#interface')!, audio, command);
 let screen: Screen = 'loading';
+let mode: GameMode = defaultMode;
 let guideFrom: 'title' | 'paused' = 'title';
 let journalFrom: 'playing' | 'paused' = 'playing';
 let transition: { time: number; changed: boolean } | undefined;
@@ -35,6 +39,8 @@ let player: Player;
 let companion: Companion;
 let collection: GemCollection;
 let celebration: GemCelebration | undefined;
+let pierGuide: PierGuide;
+let finale: LakeFinale | undefined;
 let introTime = 0;
 let introStage: 'josephine' | 'ramona' | 'ready' = 'josephine';
 let waved = false;
@@ -44,9 +50,15 @@ try { visited = localStorage.getItem('jra-intro-seen') === 'yes'; } catch { /* S
 
 function command(action: Command) {
   if (transition) return;
-  if (action === 'play' && screen === 'title') {
-    withAudio(() => audio.unlock());
-    startIntro();
+  if (action === 'play' && screen === 'title') startMode('explore');
+  else if (action === 'crystal-menu' && screen === 'title') show('crystal-menu');
+  else if (action === 'play-crystal' && screen === 'crystal-menu') startMode('crystal');
+  else if (action === 'new-crystal' && screen === 'crystal-menu') show('reset-crystal');
+  else if (action === 'reset-crystal' && screen === 'reset-crystal') startMode('crystal', true);
+  else if (action === 'main-menu' && screen === 'paused') {
+    selectMode(defaultMode);
+    setTitlePose();
+    show('title');
   } else if (action === 'replay' && screen === 'paused') startIntro();
   else if ((action === 'explore' && screen === 'intro' && introStage === 'ready') || (action === 'skip' && screen === 'intro' && visited)) {
     visited = true;
@@ -57,7 +69,7 @@ function command(action: Command) {
     else walkOutside();
   } else if (action === 'pause' && screen === 'playing') show('paused');
   else if (action === 'resume' && screen === 'paused') show('playing');
-  else if (action === 'journal' && (screen === 'playing' || screen === 'paused')) {
+  else if (action === 'journal' && mode === 'crystal' && (screen === 'playing' || screen === 'paused')) {
     journalFrom = screen;
     ui.gems.open(collection.found, collection.portraits, collection.placements);
     show('journal');
@@ -67,21 +79,43 @@ function command(action: Command) {
     celebration?.close();
     celebration = undefined;
     show('playing');
-  } else if (action === 'guide' && (screen === 'title' || screen === 'paused')) {
+  } else if (action === 'finish-finale' && screen === 'finale') finishFinale();
+  else if (action === 'close-finale' && screen === 'finale-complete') show('playing');
+  else if (action === 'guide' && (screen === 'title' || screen === 'paused')) {
     guideFrom = screen;
     ui.guideFrom(guideFrom);
     show('guide');
   } else if (action === 'sound' && screen === 'paused') show('sound');
   else if (action === 'back' && screen === 'guide') show(guideFrom);
   else if (action === 'back' && screen === 'sound') show('paused');
+  else if (action === 'back' && screen === 'reset-crystal') show('crystal-menu');
+  else if (action === 'back' && screen === 'crystal-menu') show('title');
+}
+
+function selectMode(next: GameMode) {
+  mode = next;
+  collection.setActive(mode === 'crystal');
+  ui.mode(mode);
+}
+
+function startMode(next: GameMode, reset = false) {
+  withAudio(() => audio.unlock());
+  if (reset) collection.reset();
+  selectMode(next);
+  if (next === 'crystal' && visited) walkOutside();
+  else startIntro();
 }
 
 function show(next: Screen) {
   screen = next;
   if (next === 'playing' || next === 'intro' || next === 'title') frameFailed = false;
+  if (next !== 'playing') {
+    pierGuide?.hide();
+    ui.pierGuide();
+  }
   input.clear();
   ui.show(next);
-  withAudio(() => audio.setActive(next === 'playing'));
+  withAudio(() => audio.setActive(next === 'playing' || next === 'finale'));
 }
 
 function withAudio(update: () => void) {
@@ -103,6 +137,24 @@ function celebrateGem(gem: GemPlacement) {
 function showDiscovery() {
   celebration?.settle();
   show('discovery');
+}
+
+function startFinale() {
+  finale = new LakeFinale(world.scene, player, companion, world.ground, camera);
+  show('finale');
+  withAudio(() => audio.startFinale());
+}
+
+function closeFinale() {
+  finale?.close();
+  finale = undefined;
+  withAudio(() => audio.stopFinale());
+}
+
+function finishFinale() {
+  closeFinale();
+  collection.finishFinale();
+  show('finale-complete');
 }
 
 function attachCharacters(scene: T.Scene) {
@@ -246,7 +298,13 @@ async function start() {
     world = createWorld();
     player = new Player(characters.player);
     companion = new Companion(characters.dog, world.ground);
-    collection = new GemCollection(world.scene, world.ground, renderer, (count) => ui.gems.count(count));
+    collection = new GemCollection(world.scene, world.ground, renderer, (found) => {
+      ui.gems.count(found.size);
+      ui.crystalProgress(found.size, specimenIds.length);
+      if (screen === 'journal') ui.gems.open(found, collection.portraits, collection.placements);
+    });
+    pierGuide = new PierGuide(world.scene, world.ground);
+    selectMode(defaultMode);
     setTitlePose();
     updateTitle(0, 0);
     world.update(0, player.character.root.position, camera);
@@ -276,18 +334,20 @@ async function start() {
     } else {
       if (frame.actions.has('pause')) {
         if (screen === 'playing' || screen === 'paused') command(screen === 'playing' ? 'pause' : 'resume');
-        else if (screen === 'guide' || screen === 'sound') command('back');
+        else if (screen === 'guide' || screen === 'sound' || screen === 'crystal-menu' || screen === 'reset-crystal') command('back');
         else if (screen === 'journal') command('close-journal');
         else if (screen === 'celebrating') command('skip-celebration');
         else if (screen === 'discovery') command('dismiss-discovery');
+        else if (screen === 'finale') command('finish-finale');
+        else if (screen === 'finale-complete') command('close-finale');
         frame.actions.clear();
-      } else if (frame.actions.has('journal') && (screen === 'playing' || screen === 'paused' || screen === 'journal')) {
+      } else if (mode === 'crystal' && frame.actions.has('journal') && (screen === 'playing' || screen === 'paused' || screen === 'journal')) {
         command(screen === 'journal' ? 'close-journal' : 'journal');
       } else if (screen !== 'playing') ui.menuInput(frame);
     }
 
     if (frameFailed) return;
-    if (screen === 'title' || (screen === 'guide' && guideFrom === 'title')) {
+    if (screen === 'title' || screen === 'crystal-menu' || screen === 'reset-crystal' || (screen === 'guide' && guideFrom === 'title')) {
       updateTitle(time, dt);
     } else if (screen === 'intro') {
       updateIntro(dt);
@@ -314,12 +374,29 @@ async function start() {
       withAudio(() => audio.update(position.x, position.z, player.speed, footstep, trailDistance(position.x, position.z) < 1.8, dt));
       const gem = player.grounded && !transition ? collection.pickup(position) : undefined;
       if (gem) celebrateGem(gem);
+      else if (mode === 'crystal' && collection.finaleReady && !transition) {
+        if (player.grounded && atPierTip(position)) startFinale();
+        else ui.pierGuide(pierGuide.direction(position, orbit.yaw, time));
+      } else {
+        pierGuide.hide();
+        ui.pierGuide();
+      }
     } else if (celebration && (screen === 'celebrating' || screen === 'discovery')) {
       celebration.update(dt);
       if (screen === 'celebrating' && celebration.finished) showDiscovery();
+    } else if (finale && screen === 'finale') {
+      if (collection.complete) {
+        finale.update(dt);
+        const elapsed = finale.elapsed;
+        withAudio(() => audio.updateFinale(elapsed));
+        if (finale.finished) finishFinale();
+      } else {
+        closeFinale();
+        show('playing');
+      }
     }
-    const view = celebration?.camera ?? camera;
-    collection.update(time);
+    const view = finale?.camera ?? celebration?.camera ?? camera;
+    collection.update(time, player.character.root.position);
     world.update(time, player.character.root.position, view);
     renderer.render(world.scene, view);
   }
@@ -335,6 +412,7 @@ async function start() {
       ui.fade(false);
       celebration?.close();
       celebration = undefined;
+      closeFinale();
       show('paused');
     }
   });

@@ -12,6 +12,7 @@ export const gemScreens = `
         <p id="discovery-progress" class="gem-kicker"></p>
         <h2 id="discovery-title"></h2>
         <p id="discovery-fact"></p>
+        <p class="pier-invitation" id="last-gem-invitation" hidden>All gems found! Follow the trail to the wooden pier at Willow Lake for your show.</p>
         <button class="primary" data-command="dismiss-discovery">Keep exploring <span aria-hidden="true">→</span></button>
       </div>
     </article>
@@ -21,6 +22,7 @@ export const gemScreens = `
       <header class="journal-header">
         <div><h2 id="journal-heading">Gem Journal</h2>
           <div class="journal-progress"><progress id="gem-progress" max="${specimenIds.length}" value="0" aria-label="Gems found"></progress><span id="journal-count"></span></div>
+          <p class="hunt-breakdown" id="hunt-breakdown"></p>
         </div>
         <button class="light-button" data-command="close-journal">Close</button>
       </header>
@@ -28,6 +30,17 @@ export const gemScreens = `
         <div class="specimen-list" id="specimen-list" aria-label="Collected specimens"></div>
         <div class="journal-entry" id="journal-entry"></div>
       </div>
+    </article>
+  </section>
+  <section id="finale" class="screen lake-finale" role="dialog" aria-modal="true" aria-labelledby="finale-title" hidden>
+    <h2 id="finale-title" class="glass">Willow Lake Celebration</h2>
+    <button class="glass" data-command="finish-finale">Skip show</button>
+  </section>
+  <section id="finale-complete" class="screen modal-screen" role="dialog" aria-modal="true" aria-labelledby="finale-complete-title" hidden>
+    <article class="menu-card crystal-menu-card">
+      <h2 id="finale-complete-title">Junior Gemologist!</h2>
+      <p>You and Ramona found all ${specimenIds.length} gems. Your discoveries are waiting in your Gem Journal.</p>
+      <button class="primary" data-command="close-finale">Keep exploring <span aria-hidden="true">→</span></button>
     </article>
   </section>
 `;
@@ -67,6 +80,7 @@ export class GemJournal {
     element(this.root, 'discovery-progress').textContent = `${found} of ${specimenIds.length} gems found`;
     element(this.root, 'discovery-title').textContent = specimen.name;
     element(this.root, 'discovery-fact').textContent = specimen.description;
+    element(this.root, 'last-gem-invitation').hidden = found !== specimenIds.length;
     element<HTMLImageElement>(this.root, 'discovery-image').src = portraits.get(id)!;
     element(this.root, 'discovery').style.setProperty('--specimen', tint(id));
   }
@@ -76,8 +90,11 @@ export class GemJournal {
     this.portraits = portraits;
     this.landmarks = new Map(placements.map(({ id, landmark }) => [id, landmark]));
     this.count(found.size);
+    const trail = placements.filter(({ hunt }) => hunt === 'trail');
+    const hidden = placements.filter(({ hunt }) => hunt === 'hidden');
+    element(this.root, 'hunt-breakdown').textContent = `${trail.filter(({ id }) => found.has(id)).length}/${trail.length} on the trail · ${hidden.filter(({ id }) => found.has(id)).length}/${hidden.length} off the trail`;
     if (!this.selected || !found.has(this.selected)) this.selected = [...found].at(-1);
-    element(this.root, 'specimen-list').innerHTML = specimenIds.map((id) => {
+    element(this.root, 'specimen-list').innerHTML = placements.map(({ id }) => {
       if (!found.has(id)) return '<div class="specimen-tile specimen-locked" aria-label="Gem still to find"><span aria-hidden="true">◇</span><span>To find</span></div>';
       return `<button class="specimen-tile" type="button" data-specimen="${id}" aria-pressed="false">
         <img src="${portraits.get(id)}" alt="" width="48" height="48"><span>${specimens[id].name}</span>

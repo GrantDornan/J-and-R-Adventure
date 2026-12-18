@@ -1,11 +1,13 @@
 import type { Controls, Device } from './input';
 import type { AdventureAudio, Channel } from './audio';
 import { GemJournal, gemScreens } from './gems/journal';
+import { defaultMode, gameModes, type GameMode } from './modes';
 
 export type Command = 'play' | 'skip' | 'explore' | 'pause' | 'resume' | 'replay' | 'return' | 'guide' | 'back' | 'sound'
-  | 'journal' | 'close-journal' | 'skip-celebration' | 'dismiss-discovery';
+  | 'journal' | 'close-journal' | 'skip-celebration' | 'dismiss-discovery' | 'crystal-menu' | 'play-crystal'
+  | 'new-crystal' | 'reset-crystal' | 'main-menu' | 'finish-finale' | 'close-finale';
 export type Screen = 'loading' | 'error' | 'title' | 'intro' | 'playing' | 'paused' | 'guide' | 'sound'
-  | 'celebrating' | 'discovery' | 'journal';
+  | 'celebrating' | 'discovery' | 'journal' | 'crystal-menu' | 'reset-crystal' | 'finale' | 'finale-complete';
 
 const controls = [
   ['Move', 'W A S D', 'Left stick', 'Thumbstick'],
@@ -43,11 +45,39 @@ export class Interface {
         </header>
         <section class="title-content">
           <h1 aria-label="Josephine and Ramona Adventure">Josephine<span><em>and</em> Ramona</span><span class="adventure">Adventure</span></h1>
-          <p>Follow the river, find the lookout,<br class="desktop-break"> and see where the trail takes you.</p>
-          <button class="primary play-button" data-command="play"><i class="play-icon" aria-hidden="true"></i>Play</button>
+          <div class="mode-choices" aria-label="Choose a game mode">
+            <button class="primary mode-choice" data-command="play" aria-label="${gameModes[defaultMode].title}">
+              <i class="play-icon" aria-hidden="true"></i><span><strong>Explore Pinecrest</strong><small>${gameModes[defaultMode].description}</small></span>
+            </button>
+            <button class="glass mode-choice" data-command="crystal-menu" aria-label="${gameModes.crystal.title}">
+              <i class="mode-gem" aria-hidden="true">◆</i><span><strong>Crystal Peaks</strong><small>A Junior Gemologist’s Adventure</small></span>
+            </button>
+          </div>
         </section>
         <footer class="title-bottom"><span class="location"><i class="pin" aria-hidden="true"></i> Wildflower Meadow</span></footer>
       </div>
+      <section class="screen modal-screen" id="crystal-menu" role="dialog" aria-modal="true" aria-labelledby="crystal-heading" hidden>
+        <div class="menu-card crystal-menu-card">
+          <h2 id="crystal-heading">Crystal Peaks <span>A Junior Gemologist’s Adventure</span></h2>
+          <p>${gameModes.crystal.description} Find all 16 to unlock a show at Willow Lake.</p>
+          <p class="crystal-save" id="crystal-save"></p>
+          <div class="menu-actions">
+            <button class="primary" data-command="play-crystal">New game</button>
+            <button data-command="new-crystal" hidden>New game</button>
+            <button data-command="back">Back</button>
+          </div>
+        </div>
+      </section>
+      <section class="screen modal-screen" id="reset-crystal" role="dialog" aria-modal="true" aria-labelledby="reset-heading" hidden>
+        <div class="menu-card crystal-menu-card">
+          <h2 id="reset-heading">Start a new gem hunt?</h2>
+          <p>This clears your Gem Journal and resets the Willow Lake show.</p>
+          <div class="menu-actions">
+            <button class="primary" data-command="back">Keep my progress</button>
+            <button data-command="reset-crystal">Start new game</button>
+          </div>
+        </div>
+      </section>
       <section class="screen load-screen" id="loading" aria-labelledby="loading-title">
         <div class="load-card">
           <span class="mountain-mark" aria-hidden="true"><i></i></span>
@@ -69,9 +99,10 @@ export class Interface {
       <div class="screen playing-screen" id="playing" hidden>
         <span class="glass location" id="place"><i class="pin" aria-hidden="true"></i><span></span></span>
         <div class="playing-actions">
-          <button class="glass gem-hud" data-command="journal" aria-label="Gem journal"><span class="gem-hud-icon" aria-hidden="true">◆</span><span class="gem-hud-label">Gem journal</span><span id="gem-hud-count"></span></button>
+          <button class="glass gem-hud" data-command="journal" aria-label="Gem journal" data-crystal-only hidden><span class="gem-hud-icon" aria-hidden="true">◆</span><span class="gem-hud-label">Gem journal</span><span id="gem-hud-count"></span></button>
           <button class="glass pause-button" data-command="pause" aria-label="Pause"><i aria-hidden="true"></i><span>Pause</span></button>
         </div>
+        <div class="glass pier-guide" id="pier-guide" hidden><span id="pier-arrow" aria-hidden="true">↑</span><div><strong>Willow Lake pier</strong><small id="pier-instruction"></small></div></div>
         <p class="glass hints" id="hints"></p>
         <div id="touch-controls" hidden>
           <div id="stick" aria-label="Move with thumbstick"><span id="knob"></span></div>
@@ -86,7 +117,8 @@ export class Interface {
             <button class="primary" data-command="resume">Keep exploring <span aria-hidden="true">→</span></button>
             <button data-command="return">Return to meadow</button>
             <button data-command="replay">Replay introduction</button>
-            <button data-command="journal">Gem journal</button>
+            <button data-command="journal" data-crystal-only hidden>Gem journal</button>
+            <button data-command="main-menu">Main menu</button>
             <div class="menu-row"><button data-command="guide">Controls</button><button data-command="sound">Sound</button></div>
           </div>
         </div>
@@ -95,7 +127,7 @@ export class Interface {
         <div class="menu-card guide-card">
           <h2 id="guide-heading">How to explore</h2>
           <table><thead><tr><th>Action</th><th>Keyboard</th><th>Controller</th><th>Touch</th></tr></thead>
-          <tbody>${controls.map(([action, key, pad, touch]) => `<tr><th scope="row">${action}</th><td>${key}</td><td>${pad}</td><td>${touch}</td></tr>`).join('')}</tbody></table>
+          <tbody>${controls.map(([action, key, pad, touch]) => `<tr><th scope="row">${action}${action === 'Gem journal' ? ' (Crystal Peaks)' : ''}</th><td>${key}</td><td>${pad}</td><td>${touch}</td></tr>`).join('')}</tbody></table>
           <button class="primary" data-command="back">Back</button>
         </div>
       </section>
@@ -161,6 +193,25 @@ export class Interface {
   }
 
   guideFrom(screen: 'title' | 'paused') { this.root.dataset.guideFrom = screen; }
+
+  mode(mode: GameMode) {
+    for (const element of this.root.querySelectorAll<HTMLElement>('[data-crystal-only]')) element.hidden = mode !== 'crystal';
+  }
+
+  crystalProgress(found: number, total: number) {
+    $(this.root, 'crystal-save').textContent = `${found} of ${total} gems found`;
+    this.root.querySelector('[data-command="play-crystal"]')!.textContent = found ? 'Continue gem hunt' : 'New game';
+    this.root.querySelector<HTMLButtonElement>('[data-command="new-crystal"]')!.hidden = found === 0;
+  }
+
+  pierGuide(direction?: { bearing: number; onPier: boolean }) {
+    $(this.root, 'pier-guide').hidden = !direction;
+    if (!direction) return;
+    $(this.root, 'pier-arrow').style.transform = `rotate(${direction.bearing}rad)`;
+    const instruction = $(this.root, 'pier-instruction');
+    const next = direction.onPier ? 'Walk to the end of the pier.' : 'Follow the trail to the lake.';
+    if (instruction.textContent !== next) instruction.textContent = next;
+  }
 
   private menuKeys(event: KeyboardEvent) {
     if (this.current === 'loading' || this.current === 'playing') return;
