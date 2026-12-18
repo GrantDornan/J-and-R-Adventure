@@ -1,17 +1,17 @@
 import * as T from 'three';
 
 export type Device = 'keyboard' | 'controller' | 'touch';
-type Action = 'jump' | 'trick' | 'pause' | 'confirm' | 'previous' | 'next' | 'left' | 'right';
+type Action = 'jump' | 'trick' | 'journal' | 'pause' | 'confirm' | 'previous' | 'next' | 'left' | 'right';
 export interface Controls {
   x: number; z: number; run: boolean; orbitX: number; orbitY: number; dragX: number; dragY: number;
   actions: Set<Action>; device: Device;
 }
 
-const gameKeys: Record<string, Action> = { Space: 'jump', KeyF: 'trick', Escape: 'pause' };
+const gameKeys: Record<string, Action> = { Space: 'jump', KeyF: 'trick', KeyJ: 'journal', Escape: 'pause' };
 const motionKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
-const gamepadActions: Record<number, Action> = { 0: 'jump', 2: 'trick', 9: 'pause', 12: 'previous', 13: 'next', 14: 'left', 15: 'right' };
+const gamepadActions: Record<number, Action> = { 0: 'jump', 2: 'trick', 3: 'journal', 9: 'pause', 12: 'previous', 13: 'next', 14: 'left', 15: 'right' };
 // Raw reports from Nintendo's direct USB/Bluetooth mode use its printed button order.
-const rawNintendoActions: Record<number, Action> = { 1: 'jump', 3: 'trick', 9: 'pause', 12: 'previous', 13: 'next', 14: 'left', 15: 'right' };
+const rawNintendoActions: Record<number, Action> = { 1: 'jump', 3: 'trick', 2: 'journal', 9: 'pause', 12: 'previous', 13: 'next', 14: 'left', 15: 'right' };
 const nintendoId = /nintendo|switch pro|057e.*2009/i;
 
 function stick(x: number, y: number, deadZone: number) {
@@ -44,7 +44,7 @@ export class Input {
       if (action === 'pause' || (playing && (movement || action))) event.preventDefault();
       if (event.repeat) return;
       if (playing && movement) this.keys.add(event.code);
-      if (action && (playing || action === 'pause')) this.actions.add(action);
+      if (action && (playing || action === 'pause' || action === 'journal')) this.actions.add(action);
     });
     window.addEventListener('keyup', (event) => this.keys.delete(event.code));
     const loseFocus = () => {

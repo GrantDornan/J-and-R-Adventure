@@ -17,6 +17,7 @@ export class Companion {
   private interestAt: number = DOG.firstInterest;
   private flyAt: number = DOG.firstFlyBy;
   private reactAt = 4;
+  private celebrationPending = false;
   private until = 0;
   private curiosity?: Interest;
   private flyTarget?: Point;
@@ -37,9 +38,24 @@ export class Companion {
     this.interestAt = DOG.firstInterest;
     this.flyAt = DOG.firstFlyBy;
     this.reactAt = 4;
+    this.celebrationPending = false;
     this.curiosity = undefined;
     this.place(point, heading);
     this.character.play(CLIPS.dog.idle, false, 1, 0.1, true);
+  }
+
+  celebrateWhenClose() {
+    this.celebrationPending = true;
+    this.behavior = 'follow';
+    this.detour = undefined;
+    this.nextDetourAt = 0;
+  }
+
+  private reactToJosephine() {
+    this.behavior = 'react';
+    this.until = this.clock + 1.85;
+    this.reactAt = this.clock + 11;
+    this.character.play(CLIPS.dog.react, true, 1, 0.17, true);
   }
 
   private place(point: Point, heading: number) {
@@ -141,7 +157,8 @@ export class Companion {
     const goals = [{ point: goal, penalty: 0 }];
     // If the usual spot is blocked, try other sides of Josephine at the same distance.
     if (following) {
-      const dx = goal.x - player.x, dz = goal.z - player.z;
+      const dz = goal.z - player.z;
+      const dx = gap(goal, player) < 0.01 ? DOG.behind : goal.x - player.x;
       goals.push(
         { point: { x: player.x - dz, z: player.z + dx }, penalty: 2 },
         { point: { x: player.x + dz, z: player.z - dx }, penalty: 2 },
@@ -175,7 +192,11 @@ export class Companion {
     else if (this.behavior === 'catch up' && distance < 3.3) this.behavior = 'follow';
     if ((this.behavior === 'sniff' || this.behavior === 'react' || this.behavior === 'fly-by') && this.clock >= this.until) this.behavior = 'follow';
 
-    const ordinary = this.behavior === 'stay' || (this.behavior === 'follow' && !this.detour);
+    if (this.celebrationPending && distance < 3.1 && Math.abs(from.y - to.y) < 0.65 && this.clear(from, to)) {
+      this.celebrationPending = false;
+      this.reactToJosephine();
+    }
+    const ordinary = !this.celebrationPending && (this.behavior === 'stay' || (this.behavior === 'follow' && !this.detour));
     if (ordinary && this.clock >= this.interestAt && player.speed < PLAYER.run * 0.7) {
       const point = this.ground.interests.find((item) => gap(item, to) < DOG.interestRange && gap(item, from) < 12 && this.clear(from, item));
       if (point) {
@@ -186,12 +207,9 @@ export class Companion {
       }
     }
     if (ordinary && this.behavior !== 'interest' && player.trickStarted && distance < 4.2 && this.clock >= this.reactAt) {
-      this.behavior = 'react';
-      this.until = this.clock + 1.85;
-      this.reactAt = this.clock + 11;
-      this.character.play(CLIPS.dog.react, true, 1, 0.17, true);
+      this.reactToJosephine();
     }
-    if (this.behavior === 'follow' && !this.detour && this.clock > this.flyAt && player.speed > 2.9 && distance < 4.6) {
+    if (this.behavior === 'follow' && !this.celebrationPending && !this.detour && this.clock > this.flyAt && player.speed > 2.9 && distance < 4.6) {
       const aim = { x: to.x + direction.x * 8 + side.x * 2.05, z: to.z + direction.z * 8 + side.z * 2.05 };
       if (this.clear(from, aim)) {
         this.flyTarget = aim;
@@ -212,9 +230,12 @@ export class Companion {
       target = point;
     } else if (this.behavior === 'fly-by') target = this.flyTarget!;
     else if (this.behavior !== 'react' && this.behavior !== 'sniff') {
-      if (this.behavior === 'stay' && (gap(from, this.restPoint(usual)) > DOG.start || distance > 2.7)) this.behavior = 'follow';
-      if (this.behavior !== 'stay') target = this.guide(from, usual, to);
-      if (this.behavior === 'follow' && gap(from, this.restPoint(usual)) < DOG.stop && player.speed < 0.22) this.behavior = 'stay';
+      if (this.celebrationPending) target = this.guide(from, to, to);
+      else {
+        if (this.behavior === 'stay' && (gap(from, this.restPoint(usual)) > DOG.start || distance > 2.7)) this.behavior = 'follow';
+        if (this.behavior !== 'stay') target = this.guide(from, usual, to);
+        if (this.behavior === 'follow' && gap(from, this.restPoint(usual)) < DOG.stop && player.speed < 0.22) this.behavior = 'stay';
+      }
     }
 
     const still = this.behavior === 'stay' || this.behavior === 'sniff' || this.behavior === 'react';

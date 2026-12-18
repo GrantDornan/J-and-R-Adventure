@@ -40,6 +40,13 @@ export class Player {
     this.character.placeShadow(y);
   }
 
+  celebrate() {
+    this.velocity.set(0, 0);
+    this.buffer = this.grace = this.speed = this.stride = 0;
+    this.doingTrick = this.trickStarted = this.footstep = false;
+    this.character.play(CLIPS.player.celebration, true, 1, 0.13, true);
+  }
+
   private nextTrick() {
     if (!this.tricks.length) {
       this.tricks = [...CLIPS.tricks];
