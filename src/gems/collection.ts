@@ -1,5 +1,5 @@
 import * as T from 'three';
-import type { Ground } from '../ground';
+import type { Ground, Point } from '../ground';
 import { specimenModel, specimenPortraits } from './models';
 import { pinecrestGems, specimenIds, type GemId, type GemPlacement } from './specimens';
 
@@ -42,7 +42,7 @@ function sparkleTexture() {
   return texture;
 }
 
-export function withinReach(ground: Ground, position: T.Vector3, placement: GemPlacement, height: number) {
+export function withinReach(ground: Ground, position: T.Vector3, placement: Point, height: number) {
   const distance = Math.hypot(placement.x - position.x, placement.z - position.z);
   if (distance > reach || Math.abs(position.y - height) > 0.42) return false;
   const samples = Math.max(1, Math.ceil(distance / 0.09));

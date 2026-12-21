@@ -93,7 +93,7 @@ export function buildAtmosphere(scene: T.Scene) {
   }
   scene.add(peaks);
 
-  return (time: number, focus: T.Vector3, camera: T.Camera) => {
+  const update = (time: number, focus: T.Vector3, camera: T.Camera) => {
     sky.position.copy(camera.position);
     const x = Math.round(focus.x / 0.7) * 0.7;
     const z = Math.round(focus.z / 0.7) * 0.7;
@@ -101,6 +101,16 @@ export function buildAtmosphere(scene: T.Scene) {
     sun.position.copy(sun.target.position).addScaledVector(sunDirection, 63);
     for (const {cloud, x: start} of clouds) cloud.position.x = start + Math.sin(time * 0.019) * 15;
   };
+  function dusk(active: boolean) {
+    sky.material.uniforms.horizon.value.setHex(active ? 0x424667 : 0xdbe9d0);
+    sky.material.uniforms.upper.value.setHex(active ? 0x09152e : 0x6baec8);
+    sky.material.uniforms.sunlight.value.setHex(active ? 0x534969 : 0xffdfac);
+    (scene.fog as T.FogExp2).color.copy(sky.material.uniforms.horizon.value);
+    hemisphere.intensity = active ? 0.66 : 2.15;
+    sun.intensity = active ? 0.29 : 2.35;
+    for (const {cloud} of clouds) cloud.visible = !active;
+  }
+  return {update, dusk};
 }
 
 export function buildWater(scene: T.Scene) {

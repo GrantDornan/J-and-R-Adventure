@@ -1,0 +1,42 @@
+.quest-card {
+  width: min(100%, 485px);
+  max-height: 100%;
+  overflow: auto;
+  touch-action: pan-y;
+  padding: clamp(20px, 3.2vw, 38px);
+  border-radius: 20px;
+  background: #faf4df;
+  color: #233e39;
+  box-shadow: 0 16px 55px #10272077;
+}
+.quest-card h2 { margin: 0; font: 500 clamp(1.9rem, 4.5vw, 3rem)/1.06 var(--serif); letter-spacing: -.035em; }
+.quest-card p { line-height: 1.42; }
+.level-list { display: grid; gap: 7px; margin: 16px 0; }
+.level-list button { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: #e8efdf; color: #173e35; border: 1px solid #c2d0bb; text-align: left; border-radius: 11px; }
+.level-list button > span:last-child { margin-left: auto; font-size: 1.65rem; }
+.level-number { background: #276455; color: #fff9da; border-radius: 50%; width: 35px; height: 35px; display: grid; place-items: center; font: 600 1.3rem var(--serif); }
+.level-list small, #math-pages small { display: block; margin-top: 3px; }
+.question-screen { background: #16332e80; backdrop-filter: blur(3px); }
+.question-screen .quest-card { padding: 0; text-align: center; border: 1px solid #f6efd8; }
+.quest-band { display: flex; justify-content: space-between; padding: 12px 21px; background: #174e43; color: #fff5d4; font-size: .85rem; font-weight: 700; }
+.question-page { padding: clamp(16px, 3vw, 30px); background: repeating-linear-gradient(0deg, transparent 0 27px, #768d8118 27px 28px); }
+#question-place { color: #536d5d; margin: 0 0 10px; font-size: .87rem; }
+#math-question-heading { font-family: ui-rounded, system-ui, sans-serif; font-size: clamp(1.55rem, 5.5vw, 2.65rem); font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+#math-answers { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin-top: 22px; }
+#math-answers:has(:nth-child(3):last-child) { grid-template-columns: repeat(3, 1fr); }
+#math-answers button { background: #fffaf0; color: #16493e; border: 2px solid #829e87; border-bottom-width: 4px; border-radius: 12px; min-height: 51px; font-size: 1.43rem; font-weight: 720; }
+#math-answers button:hover { background: #e5eedc; }
+#math-answers .retry { border-color: #b87637; }
+#math-feedback { color: #804819; min-height: 1.45em; margin: 10px 0; font-weight: 650; }
+.book-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+#book-progress { color: #486353; font-weight: 690; margin: 0 0 5px; }
+#math-pages { max-height: 53dvh; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; }
+#math-pages ol { margin: 0; padding: 0; list-style: none; }
+#math-pages li { display: flex; gap: 12px; padding: 11px 3px; border-bottom: 1px solid #cdd6be; font-size: 1.13rem; font-weight: 630; }
+#math-pages b { color: #26764d; }
+#summit-arrow { font-size: 1.45rem; color: #ffd383; display: block; }
+@media (max-height: 500px) and (min-aspect-ratio: 1) {
+  .title-content h1 { font-size: clamp(28px, 8vh, 45px); }
+  .title-content { top: 49%; transform: translateY(-45%); }
+  .title-content .mode-choice { min-height: 36px; }
+}

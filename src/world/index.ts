@@ -11,9 +11,9 @@ export function createWorld() {
   const water = buildWater(scene);
   const scenery = buildScenery(scene, ground);
   return {
-    scene, ground,
+    scene, ground, dusk: atmosphere.dusk,
     update(time: number, focus: T.Vector3, camera: T.Camera) {
-      atmosphere(time, focus, camera);
+      atmosphere.update(time, focus, camera);
       water(time);
       scenery(time);
     },

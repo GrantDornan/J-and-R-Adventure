@@ -13,9 +13,16 @@ import { OrbitCamera, Player, turnToward } from './movement';
 import { buildStudio } from './studio';
 import { Interface, type Command, type Screen } from './ui';
 import { createWorld, MEADOW, placeName } from './world';
-import { trailDistance } from './world/landscape';
+import { MathMarkers } from './math/markers';
+import { stations, type MathStation } from './math/stations';
+import { levels, type Level } from './math/problems';
+import { newHunt, loadHunt, recordSolution, recordShow, mathSaveChanged, type Hunt } from './math/progress';
+import { SummitFireworks } from './math/fireworks';
+import { TrailGuide } from './world/trail-guide';
+import { SUMMIT, trailDistance } from './world/landscape';
 import './style.css';
 import './gems/gems.css';
+import './math/math.css';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
 const audio = new AdventureAudio();
@@ -41,6 +48,13 @@ let collection: GemCollection;
 let celebration: GemCelebration | undefined;
 let pierGuide: PierGuide;
 let finale: LakeFinale | undefined;
+let level: Level = 1;
+let hunt: Hunt | undefined;
+let restoreSummitInvitation = false;
+let question: MathStation | undefined;
+let markers: MathMarkers;
+let summitGuide: TrailGuide;
+let fireworks: SummitFireworks | undefined;
 let introTime = 0;
 let introStage: 'josephine' | 'ramona' | 'ready' = 'josephine';
 let waved = false;
@@ -48,8 +62,46 @@ let visited = false;
 let portrait = false;
 try { visited = localStorage.getItem('jra-intro-seen') === 'yes'; } catch { /* Storage is optional. */ }
 
-function command(action: Command) {
+function command(action: Command, value?: string) {
   if (transition) return;
+  if (action === 'math-levels' && screen === 'title') return show('math-levels');
+  if (action === 'pick-level' && screen === 'math-levels') {
+    const selection = levels.find(n => String(n) === value);
+    if (selection) { level = selection; show('math-menu'); }
+    return;
+  }
+  if ((action === 'start-math' && screen === 'math-menu') || (action === 'reset-math' && screen === 'math-reset')) {
+    hunt = action === 'reset-math' ? newHunt(level) : loadHunt(level) ?? newHunt(level);
+    refreshMath();
+    return startMode('math');
+  }
+  if (action === 'new-math' && screen === 'math-menu') return show('math-reset');
+  if (action === 'leave-question' && screen === 'math-question') {
+    question = undefined;
+    return show('playing');
+  }
+  if (action === 'math-answer' && screen === 'math-question' && hunt && question) {
+    const problem = hunt.questions[question.id];
+    if (!value || !problem.choices.includes(value)) return;
+    if (value !== problem.answer) return ui.math.retry(value);
+    recordSolution(hunt, question.id);
+    question = undefined;
+    refreshMath();
+    celebration = new GemCelebration(player, companion, camera, world.ground);
+    return show('math-cheer');
+  }
+  if (action === 'skip-math-cheer' && screen === 'math-cheer') return endMathCheer();
+  if (action === 'to-summit' && screen === 'summit-invite') return show('playing');
+  if (action === 'skip-fireworks' && screen === 'fireworks') return finishFireworks();
+  if (action === 'end-math-show' && screen === 'math-complete') return show('playing');
+  if (action === 'textbook' && mode === 'math' && hunt && (screen === 'playing' || screen === 'paused')) {
+    journalFrom = screen;
+    return show('textbook');
+  }
+  if (action === 'close-book' && screen === 'textbook') return show(journalFrom);
+  if (action === 'back' && screen === 'math-reset') return show('math-menu');
+  if (action === 'back' && screen === 'math-menu') return show('math-levels');
+  if (action === 'back' && screen === 'math-levels') return show('title');
   if (action === 'play' && screen === 'title') startMode('explore');
   else if (action === 'crystal-menu' && screen === 'title') show('crystal-menu');
   else if (action === 'play-crystal' && screen === 'crystal-menu') startMode('crystal');
@@ -94,7 +146,9 @@ function command(action: Command) {
 
 function selectMode(next: GameMode) {
   mode = next;
+  restoreSummitInvitation = mode === 'math' && hunt?.solved.size === stations.length && !hunt.watched;
   collection.setActive(mode === 'crystal');
+  markers.setActive(mode === 'math');
   ui.mode(mode);
 }
 
@@ -102,20 +156,71 @@ function startMode(next: GameMode, reset = false) {
   withAudio(() => audio.unlock());
   if (reset) collection.reset();
   selectMode(next);
-  if (next === 'crystal' && visited) walkOutside();
+  if (next !== 'explore' && visited) walkOutside();
   else startIntro();
 }
 
 function show(next: Screen) {
   screen = next;
+  if (next === 'math-levels') ui.math.levels();
+  if (next === 'math-menu' || next === 'math-reset') ui.math.menu(level);
+  if (next === 'textbook' && hunt) ui.math.book(hunt);
   if (next === 'playing' || next === 'intro' || next === 'title') frameFailed = false;
   if (next !== 'playing') {
+    summitGuide?.hide();
+    ui.math.guide();
     pierGuide?.hide();
     ui.pierGuide();
   }
   input.clear();
   ui.show(next);
   withAudio(() => audio.setActive(next === 'playing' || next === 'finale'));
+}
+
+function refreshMath() {
+  if (!hunt) return;
+  markers.refresh(hunt.solved);
+  ui.math.count(hunt);
+  if (screen === 'textbook') ui.math.book(hunt);
+}
+
+function endMathCheer() {
+  celebration?.close();
+  celebration = undefined;
+  show(hunt?.solved.size === stations.length && !hunt.watched ? 'summit-invite' : 'playing');
+}
+
+function closeFireworks() {
+  fireworks?.close();
+  fireworks = undefined;
+  world.dusk(false);
+}
+
+function finishFireworks() {
+  if (hunt) recordShow(hunt);
+  closeFireworks();
+  show('math-complete');
+}
+
+function updateQuest(position: T.Vector3, time: number) {
+  if (!hunt || transition) return;
+  question = player.grounded ? markers.approach(position) : undefined;
+  if (question) {
+    ui.math.question(hunt, question);
+    show('math-question');
+    return;
+  }
+  if (hunt.watched || hunt.solved.size !== stations.length) return;
+  const y = world.ground.surface(SUMMIT.x, SUMMIT.z);
+  if (player.grounded && Math.hypot(position.x - SUMMIT.x, position.z - SUMMIT.z) < 2 && Math.abs(position.y - y) < 0.55) {
+    fireworks = new SummitFireworks(world.scene, y);
+    world.dusk(true);
+    fireworks.update(0, camera.aspect);
+    player.reset(position, position.y, player.character.root.rotation.y);
+    show('fireworks');
+  } else {
+    ui.math.guide(summitGuide.direction(position, orbit.yaw, time).bearing);
+  }
 }
 
 function withAudio(update: () => void) {
@@ -228,7 +333,8 @@ function arrive() {
   companion.reset({ x: MEADOW.x - 0.96, z: MEADOW.z + 1.15 }, Math.PI);
   orbit.reset(player.character.root.position, 0);
   ui.place(placeName(MEADOW.x, MEADOW.z));
-  show('playing');
+  show(restoreSummitInvitation ? 'summit-invite' : 'playing');
+  restoreSummitInvitation = false;
 }
 
 function changeFov(fov: number) {
@@ -304,6 +410,31 @@ async function start() {
       if (screen === 'journal') ui.gems.open(found, collection.portraits, collection.placements);
     });
     pierGuide = new PierGuide(world.scene, world.ground);
+    markers = new MathMarkers(world.scene, world.ground);
+    summitGuide = new TrailGuide(world.scene, world.ground, [SUMMIT], SUMMIT, world.ground.surface(SUMMIT.x, SUMMIT.z));
+    window.addEventListener('storage', event => {
+      if (!mathSaveChanged(event.key)) return;
+      if (screen === 'math-levels') ui.math.levels();
+      if (screen === 'math-menu') ui.math.menu(level);
+      if (!hunt || mode !== 'math') return;
+      const latest = loadHunt(level);
+      if (latest?.run !== hunt.run) {
+        celebration?.close();
+        celebration = undefined;
+        if (fireworks) closeFireworks();
+        question = undefined;
+        transition = undefined;
+        ui.fade(false);
+        selectMode(defaultMode);
+        setTitlePose();
+        show('math-menu');
+      } else if (latest) {
+        hunt = latest;
+        refreshMath();
+        if (question && hunt.solved.has(question.id)) command('leave-question');
+        if (hunt.watched) { summitGuide.hide(); ui.math.guide(); }
+      }
+    });
     selectMode(defaultMode);
     setTitlePose();
     updateTitle(0, 0);
@@ -317,7 +448,8 @@ async function start() {
   let previous = performance.now();
   let time = 0;
   function updateFrame(now: number) {
-    const dt = T.MathUtils.clamp((now - previous) / 1000, 0.001, 0.10);
+    const frameSeconds = Math.max(0, (now - previous) / 1000);
+    const dt = T.MathUtils.clamp(frameSeconds, 0.001, 0.10);
     previous = now;
     time += dt;
     const frame = input.read();
@@ -335,19 +467,28 @@ async function start() {
       if (frame.actions.has('pause')) {
         if (screen === 'playing' || screen === 'paused') command(screen === 'playing' ? 'pause' : 'resume');
         else if (screen === 'guide' || screen === 'sound' || screen === 'crystal-menu' || screen === 'reset-crystal') command('back');
+        else if (screen === 'math-levels' || screen === 'math-menu' || screen === 'math-reset') command('back');
+        else if (screen === 'textbook') command('close-book');
+        else if (screen === 'math-question') command('leave-question');
+        else if (screen === 'math-cheer') command('skip-math-cheer');
+        else if (screen === 'summit-invite') command('to-summit');
+        else if (screen === 'fireworks') command('skip-fireworks');
+        else if (screen === 'math-complete') command('end-math-show');
         else if (screen === 'journal') command('close-journal');
         else if (screen === 'celebrating') command('skip-celebration');
         else if (screen === 'discovery') command('dismiss-discovery');
         else if (screen === 'finale') command('finish-finale');
         else if (screen === 'finale-complete') command('close-finale');
         frame.actions.clear();
+      } else if (mode === 'math' && frame.actions.has('journal') && (screen === 'playing' || screen === 'paused' || screen === 'textbook')) {
+        command(screen === 'textbook' ? 'close-book' : 'textbook');
       } else if (mode === 'crystal' && frame.actions.has('journal') && (screen === 'playing' || screen === 'paused' || screen === 'journal')) {
         command(screen === 'journal' ? 'close-journal' : 'journal');
       } else if (screen !== 'playing') ui.menuInput(frame);
     }
 
     if (frameFailed) return;
-    if (screen === 'title' || screen === 'crystal-menu' || screen === 'reset-crystal' || (screen === 'guide' && guideFrom === 'title')) {
+    if (screen === 'title' || screen === 'math-menu' || screen === 'math-levels' || screen === 'math-reset' || screen === 'crystal-menu' || screen === 'reset-crystal' || (screen === 'guide' && guideFrom === 'title')) {
       updateTitle(time, dt);
     } else if (screen === 'intro') {
       updateIntro(dt);
@@ -373,7 +514,8 @@ async function start() {
       ui.place(placeName(position.x, position.z));
       withAudio(() => audio.update(position.x, position.z, player.speed, footstep, trailDistance(position.x, position.z) < 1.8, dt));
       const gem = player.grounded && !transition ? collection.pickup(position) : undefined;
-      if (gem) celebrateGem(gem);
+      if (mode === 'math') updateQuest(position, time);
+      else if (gem) celebrateGem(gem);
       else if (mode === 'crystal' && collection.finaleReady && !transition) {
         if (player.grounded && atPierTip(position)) startFinale();
         else ui.pierGuide(pierGuide.direction(position, orbit.yaw, time));
@@ -381,6 +523,14 @@ async function start() {
         pierGuide.hide();
         ui.pierGuide();
       }
+    } else if (fireworks && screen === 'fireworks') {
+      const done = fireworks.update(frameSeconds, camera.aspect);
+      player.character.update(dt);
+      companion.update(player, dt, fireworks.camera);
+      if (done) finishFireworks();
+    } else if (celebration && screen === 'math-cheer') {
+      celebration.update(dt);
+      if (celebration.finished) endMathCheer();
     } else if (celebration && (screen === 'celebrating' || screen === 'discovery')) {
       celebration.update(dt);
       if (screen === 'celebrating' && celebration.finished) showDiscovery();
@@ -395,7 +545,7 @@ async function start() {
         show('playing');
       }
     }
-    const view = finale?.camera ?? celebration?.camera ?? camera;
+    const view = fireworks?.camera ?? finale?.camera ?? celebration?.camera ?? camera;
     collection.update(time, player.character.root.position);
     world.update(time, player.character.root.position, view);
     renderer.render(world.scene, view);
@@ -413,6 +563,7 @@ async function start() {
       celebration?.close();
       celebration = undefined;
       closeFinale();
+      if (fireworks) closeFireworks();
       show('paused');
     }
   });
