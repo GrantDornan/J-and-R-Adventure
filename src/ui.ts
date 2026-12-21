@@ -1,13 +1,17 @@
 import type { Controls, Device } from './input';
 import type { AdventureAudio, Channel } from './audio';
 import { GemJournal, gemScreens } from './gems/journal';
+import { MathPages, mathScreens } from './math/screens';
 import { defaultMode, gameModes, type GameMode } from './modes';
 
 export type Command = 'play' | 'skip' | 'explore' | 'pause' | 'resume' | 'replay' | 'return' | 'guide' | 'back' | 'sound'
   | 'journal' | 'close-journal' | 'skip-celebration' | 'dismiss-discovery' | 'crystal-menu' | 'play-crystal'
-  | 'new-crystal' | 'reset-crystal' | 'main-menu' | 'finish-finale' | 'close-finale';
+  | 'new-crystal' | 'reset-crystal' | 'main-menu' | 'finish-finale' | 'close-finale'
+  | 'math-levels' | 'pick-level' | 'start-math' | 'new-math' | 'reset-math' | 'math-answer' | 'leave-question'
+  | 'textbook' | 'close-book' | 'skip-math-cheer' | 'to-summit' | 'skip-fireworks' | 'end-math-show';
 export type Screen = 'loading' | 'error' | 'title' | 'intro' | 'playing' | 'paused' | 'guide' | 'sound'
-  | 'celebrating' | 'discovery' | 'journal' | 'crystal-menu' | 'reset-crystal' | 'finale' | 'finale-complete';
+  | 'celebrating' | 'discovery' | 'journal' | 'crystal-menu' | 'reset-crystal' | 'finale' | 'finale-complete'
+  | 'math-levels' | 'math-menu' | 'math-reset' | 'math-question' | 'math-cheer' | 'textbook' | 'summit-invite' | 'fireworks' | 'math-complete';
 
 const controls = [
   ['Move', 'W A S D', 'Left stick', 'Thumbstick'],
@@ -16,6 +20,7 @@ const controls = [
   ['Jump', 'Space', 'Bottom face (B)', 'Jump'],
   ['Trick', 'F', 'Left face (Y)', 'Trick'],
   ['Gem journal', 'J', 'Top face (X)', 'Gem button'],
+  ['Math Textbook', 'J', 'Top face (X)', 'Book button'],
   ['Pause', 'Esc', '+ / Start', 'Pause'],
   ['Menus', 'Tab, then Enter', 'D-pad, then bottom face', 'Tap a button'],
 ];
@@ -30,13 +35,14 @@ export class Interface {
   readonly jump: HTMLElement;
   readonly trick: HTMLElement;
   readonly gems: GemJournal;
+  readonly math: MathPages;
   private current: Screen = 'loading';
   private lastDevice?: Device;
   private lastPlace = '';
   private hintUntil = 0;
   private controllerMenu = false;
 
-  constructor(private root: HTMLElement, private audio: AdventureAudio, onCommand: (command: Command) => void) {
+  constructor(private root: HTMLElement, private audio: AdventureAudio, onCommand: (command: Command, value?: string) => void) {
     root.innerHTML = `
       <div class="screen title-screen" id="title">
         <header class="title-top">
@@ -51,6 +57,9 @@ export class Interface {
             </button>
             <button class="glass mode-choice" data-command="crystal-menu" aria-label="${gameModes.crystal.title}">
               <i class="mode-gem" aria-hidden="true">◆</i><span><strong>Crystal Peaks</strong><small>A Junior Gemologist’s Adventure</small></span>
+            </button>
+            <button class="glass mode-choice" data-command="math-levels" aria-label="${gameModes.math.title}">
+              <i class="mode-gem" aria-hidden="true">±</i><span><strong>${gameModes.math.title}</strong><small>${gameModes.math.description}</small></span>
             </button>
           </div>
         </section>
@@ -100,9 +109,11 @@ export class Interface {
         <span class="glass location" id="place"><i class="pin" aria-hidden="true"></i><span></span></span>
         <div class="playing-actions">
           <button class="glass gem-hud" data-command="journal" aria-label="Gem journal" data-crystal-only hidden><span class="gem-hud-icon" aria-hidden="true">◆</span><span class="gem-hud-label">Gem journal</span><span id="gem-hud-count"></span></button>
+          <button class="glass gem-hud" data-command="textbook" data-math-only hidden aria-label="Math Textbook"><span class="gem-hud-icon" aria-hidden="true">±</span><span class="gem-hud-label">Math Textbook</span><span id="math-count"></span></button>
           <button class="glass pause-button" data-command="pause" aria-label="Pause"><i aria-hidden="true"></i><span>Pause</span></button>
         </div>
         <div class="glass pier-guide" id="pier-guide" hidden><span id="pier-arrow" aria-hidden="true">↑</span><div><strong>Willow Lake pier</strong><small id="pier-instruction"></small></div></div>
+        <div class="glass pier-guide" id="summit-guide" hidden><span id="summit-arrow" aria-hidden="true">↑</span><div><strong>Mountain peak</strong><small>Follow the arrow to the fireworks.</small></div></div>
         <p class="glass hints" id="hints"></p>
         <div id="touch-controls" hidden>
           <div id="stick" aria-label="Move with thumbstick"><span id="knob"></span></div>
@@ -118,6 +129,7 @@ export class Interface {
             <button data-command="return">Return to meadow</button>
             <button data-command="replay">Replay introduction</button>
             <button data-command="journal" data-crystal-only hidden>Gem journal</button>
+            <button data-command="textbook" data-math-only hidden>Math Textbook</button>
             <button data-command="main-menu">Main menu</button>
             <div class="menu-row"><button data-command="guide">Controls</button><button data-command="sound">Sound</button></div>
           </div>
@@ -127,7 +139,7 @@ export class Interface {
         <div class="menu-card guide-card">
           <h2 id="guide-heading">How to explore</h2>
           <table><thead><tr><th>Action</th><th>Keyboard</th><th>Controller</th><th>Touch</th></tr></thead>
-          <tbody>${controls.map(([action, key, pad, touch]) => `<tr><th scope="row">${action}${action === 'Gem journal' ? ' (Crystal Peaks)' : ''}</th><td>${key}</td><td>${pad}</td><td>${touch}</td></tr>`).join('')}</tbody></table>
+          <tbody>${controls.map(([action, key, pad, touch]) => `<tr${action === 'Math Textbook' ? ' data-math-only hidden' : ''}><th scope="row">${action}${action === 'Gem journal' ? ' (Crystal Peaks)' : ''}</th><td>${key}</td><td>${pad}</td><td>${touch}</td></tr>`).join('')}</tbody></table>
           <button class="primary" data-command="back">Back</button>
         </div>
       </section>
@@ -141,9 +153,11 @@ export class Interface {
         </div>
       </section>
       ${gemScreens}
+      ${mathScreens}
       <div class="transition" id="transition" aria-hidden="true"></div>
     `;
     this.gems = new GemJournal(root);
+    this.math = new MathPages(root);
     this.stick = $(root, 'stick');
     this.knob = $(root, 'knob');
     this.jump = $(root, 'jump');
@@ -151,7 +165,7 @@ export class Interface {
     $(root, 'retry').addEventListener('click', () => location.reload());
     root.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-command]');
-      if (button) onCommand(button.dataset.command as Command);
+      if (button) onCommand(button.dataset.command as Command, button.value);
     });
     root.addEventListener('input', (event) => {
       const field = event.target as HTMLInputElement;
@@ -165,7 +179,7 @@ export class Interface {
   }
 
   private focusOptions() {
-    return Array.from($(this.root, this.current).querySelectorAll<HTMLElement>('button:not(:disabled), input, a[href]'))
+    return Array.from($(this.root, this.current).querySelectorAll<HTMLElement>('button:not(:disabled), input, a[href], [tabindex="0"]'))
       .filter((item) => !item.hidden && item.getClientRects().length > 0 && !item.closest('[inert]'));
   }
 
@@ -195,6 +209,7 @@ export class Interface {
   guideFrom(screen: 'title' | 'paused') { this.root.dataset.guideFrom = screen; }
 
   mode(mode: GameMode) {
+    for (const element of this.root.querySelectorAll<HTMLElement>('[data-math-only]')) element.hidden = mode !== 'math';
     for (const element of this.root.querySelectorAll<HTMLElement>('[data-crystal-only]')) element.hidden = mode !== 'crystal';
   }
 
@@ -232,6 +247,11 @@ export class Interface {
     const screen = $(this.root, this.current);
     screen.classList.toggle('controller-focus', this.controllerMenu);
     if (!this.controllerMenu) return;
+    if (this.current === 'textbook' && (frame.actions.has('next') || frame.actions.has('previous'))) {
+      const pages = $(this.root, 'math-pages');
+      pages.scrollBy({ top: (frame.actions.has('next') ? 1 : -1) * pages.clientHeight * 0.65 });
+      return;
+    }
     const items = this.focusOptions();
     if (!items.length) return;
     const index = items.indexOf(document.activeElement as HTMLElement);
@@ -241,7 +261,7 @@ export class Interface {
         const slider = items[index] as HTMLInputElement;
         slider.value = String(Math.max(0, Math.min(100, slider.valueAsNumber + direction * 8)));
         slider.dispatchEvent(new Event('input', { bubbles: true }));
-      } else items[index < 0 ? 0 : (index + direction + items.length) % items.length].focus({ preventScroll: this.current !== 'journal' });
+      } else items[index < 0 ? 0 : (index + direction + items.length) % items.length].focus({ preventScroll: this.current !== 'journal' && this.current !== 'math-levels' });
     }
     if (frame.actions.has('confirm')) {
       const focused = items[index];

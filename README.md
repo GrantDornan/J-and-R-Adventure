@@ -28,7 +28,7 @@ Open [the production preview](http://localhost:4173/j-and-r-adventure/). The fir
 | Look | Drag or use arrow keys | Right stick | Drag on the right side |
 | Jump | Space | Bottom face button (B) | Jump |
 | Trick | F | Left face button (Y) | Trick |
-| Gem journal | J | Top face button (X) | Gem button |
+| Gem Journal or Math Textbook | J | Top face button (X) | Journal or textbook button |
 | Pause or resume | Esc | + / Start | Pause, then Keep exploring |
 | Navigate and confirm | Tab, then Enter | D-pad, then bottom face button | Tap |
 
@@ -36,7 +36,7 @@ Stand still to start a trick. Moving cancels it. Pause to review controls, adjus
 
 ## Game modes
 
-**Explore Pinecrest** starts the original Josephine and Ramona Adventure. **Crystal Peaks: A Junior Gemologist’s Adventure** opens the gem hunt on the same map. Use **Pause → Main menu** to switch modes.
+**Explore Pinecrest** starts the original Josephine and Ramona Adventure. **Crystal Peaks: A Junior Gemologist’s Adventure** opens the gem hunt on the same map. **Pinecrest Math Quest** offers four arithmetic hunts. Use **Pause → Main menu** to switch modes.
 
 ## Crystal Peaks gem hunt
 
@@ -47,6 +47,12 @@ After collecting all 16, follow the arrow to the wooden pier at Willow Lake. Wal
 Choose **Continue gem hunt** to load the discoveries from this browser. Choose **New game** in the Crystal Peaks menu and confirm to clear the journal and make the lake show available again after the next complete hunt.
 
 [Specimen facts and Pinecrest placements](src/gems/specimens.ts) are editable data. Keep each specimen ID stable when adjusting a fact or moving a gem so existing journal progress still matches.
+
+## Pinecrest Math Quest
+
+Choose a level and follow the bright beams to 16 stations. Walk up to a symbol to see its question. You can try again, or choose **Come back later** and return to it. Open the **Math Textbook** to see your solved problems. After all 16, follow the arrow to the mountain peak for the fireworks.
+
+Each level has its own browser save. **Continue hunt** keeps the questions and answers in place. **New hunt** asks before replacing that level with a freshly generated set. Edit [station placements](src/math/stations.ts) and [problem generation](src/math/problems.ts) to tune the hunt.
 
 ## Clip mapping
 
